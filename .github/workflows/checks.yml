@@ -1,0 +1,31 @@
+# The checks of this repository (README.md, «Checks») on every pull request to main, so that a merge reads a green
+# «Checks» on the exact head, as in MDB-apps (mdb-group-apps/MDB-apps#2222). Read only: no secret, no write right.
+# tools/check.mjs needs no packages; it reads the public app https://b2b.mdb-group.info once (tool list and a format
+# check that asks no register) and skips that part when the app cannot be reached.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: node tools/check.mjs
+        run: node tools/check.mjs
