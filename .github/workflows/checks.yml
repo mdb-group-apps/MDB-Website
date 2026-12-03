@@ -1,7 +1,9 @@
 # The checks of this repository (README.md, «Checks») on every pull request to main, so that a merge reads a green
 # «Checks» on the exact head, as in MDB-apps (mdb-group-apps/MDB-apps#2222). Read only: no secret, no write right.
 # tools/check.mjs needs no packages; it reads the public app https://b2b.mdb-group.info once (tool list and a format
-# check that asks no register) and skips that part when the app cannot be reached.
+# check that asks no register); when the app cannot be reached or a call fails, that part is a visible warning
+# («::warning::» and a line in the job summary), never «confirmed» (MDB-apps#2231). tools/check-online.test.mjs
+# tests that against a local fake app, without the network.
 name: CI
 
 on:
@@ -29,3 +31,5 @@ jobs:
           node-version: 22
       - name: node tools/check.mjs
         run: node tools/check.mjs
+      - name: node --test tools/check-online.test.mjs
+        run: node --test tools/check-online.test.mjs

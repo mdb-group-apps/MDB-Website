@@ -17,13 +17,19 @@
 //     font it names is in fonts/, and every page that loads assets/site.css loads assets/mdb.css right before it.
 //     Whether the copy equals MDB-apps is checked with tools/sync-design.mjs --check (MDB-apps is private).
 
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// CHECK_APP_URL: only for tools/check-online.test.mjs (a local fake app), and only for the two calls of online(); the
+// page checks (connect-src, try.js) always compare with the real app
 const APP = "https://b2b.mdb-group.info";
+const API = process.env.CHECK_APP_URL || APP;
+const ACTIONS = process.env.GITHUB_ACTIONS === "true";
+// MDB-apps#2231: what the online part did not check, as one line in the job summary under GitHub Actions
+const notChecked = [];
 const errors = [];
 const warnings = [];
 const fail = (msg) => errors.push(msg);
@@ -194,25 +200,36 @@ const productEn = product.slice(product.indexOf('<div lang="en">'), product.inde
 for (const [tool, word] of Object.entries(COVER)) if (!productEn.includes(word)) fail(`product page: "${word}" (for ${tool}) missing`);
 
 async function online() {
+  // MDB-apps#2231: a read error is a warning, never a result; r.ok and the shape are checked before anything is read
   let tools;
   try {
-    const r = await fetch(`${APP}/api/v1/`, { signal: AbortSignal.timeout(15000) });
-    tools = (await r.json()).tools.map((t) => t.name);
+    const r = await fetch(`${API}/api/v1/`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const list = (await r.json())?.tools;
+    if (!Array.isArray(list)) throw new Error("no tool list in the answer");
+    tools = list.map((t) => t.name);
   } catch (e) {
-    warn(`app not reachable (${e.name}): tool list and example numbers not checked against the app`);
+    warn(`app not reachable, tool list not read (${e.message || e.name}): tool list and example numbers not checked against the app`);
+    notChecked.push("App not reached: tool list and example numbers NOT checked against the app.");
     return;
   }
   for (const t of tools) if (!COVER[t] && !OMIT.has(t)) fail(`tool ${t} of the app is neither on the product page (COVER) nor deliberately left out (OMIT)`);
   for (const t of Object.keys(COVER)) if (!tools.includes(t)) fail(`COVER names ${t}, which the app no longer has`);
   // VAT IDs and UIDs: the app's offline format check (asks no register)
   const vat = EXAMPLES.filter((e) => ["SK", "AT", "IT", "BE", "CHE"].includes(e[1])).map((e) => e[0]);
+  let results;
   try {
-    const r = await fetch(`${APP}/api/v1/validate_vat_format`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vat_ids: vat }), signal: AbortSignal.timeout(15000) });
-    const body = await r.json();
-    for (const x of body.results) if (!(x.format_ok && x.checksum_ok === true)) fail(`app: ${x.input} does not pass format and check digit`);
+    const r = await fetch(`${API}/api/v1/validate_vat_format`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vat_ids: vat }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    results = (await r.json())?.results;
+    if (!Array.isArray(results)) throw new Error("no results in the answer");
   } catch (e) {
-    warn(`validate_vat_format not reachable (${e.name}); example numbers checked locally only`);
+    warn(`validate_vat_format not read (${e.message || e.name}); example numbers checked locally only`);
+    notChecked.push("validate_vat_format not read: example numbers NOT checked against the app (only locally).");
+    console.log(`check: app has ${tools.length} tools; example VAT IDs not confirmed by the app`);
+    return;
   }
+  for (const x of results) if (!(x.format_ok && x.checksum_ok === true)) fail(`app: ${x.input} does not pass format and check digit`);
   console.log(`check: app has ${tools.length} tools; ${vat.length} example VAT IDs confirmed by validate_vat_format`);
 }
 
@@ -284,7 +301,11 @@ for (const p of appPages) {
 }
 
 await online();
-for (const w of warnings) console.log("warning: " + w);
+// MDB-apps#2231: under GitHub Actions a warning is an annotation on the run, and what was not checked stands in the
+// job summary, so a green «Checks» never hides an outage of the app. The check stays green: an outage of the app is
+// not a fault of the pull request, and a red check would block every website fix while the app is down.
+for (const w of warnings) console.log((ACTIONS ? "::warning::" : "warning: ") + w);
+if (ACTIONS && notChecked.length && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, notChecked.map((l) => `- ⚠️ ${l}`).join("\n") + "\n");
 if (errors.length) {
   for (const e of errors) console.log("FAIL: " + e);
   process.exitCode = 1;
