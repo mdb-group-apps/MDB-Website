@@ -23,8 +23,10 @@ import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-// CHECK_APP_URL: only for tools/check-online.test.mjs (a local fake app); the page itself always names the real app
-const APP = process.env.CHECK_APP_URL || "https://b2b.mdb-group.info";
+// CHECK_APP_URL: only for tools/check-online.test.mjs (a local fake app), and only for the two calls of online(); the
+// page checks (connect-src, try.js) always compare with the real app
+const APP = "https://b2b.mdb-group.info";
+const API = process.env.CHECK_APP_URL || APP;
 const ACTIONS = process.env.GITHUB_ACTIONS === "true";
 // MDB-apps#2231: what the online part did not check, as one line in the job summary under GitHub Actions
 const notChecked = [];
@@ -201,7 +203,7 @@ async function online() {
   // MDB-apps#2231: a read error is a warning, never a result; r.ok and the shape are checked before anything is read
   let tools;
   try {
-    const r = await fetch(`${APP}/api/v1/`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`${API}/api/v1/`, { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const list = (await r.json())?.tools;
     if (!Array.isArray(list)) throw new Error("no tool list in the answer");
@@ -217,7 +219,7 @@ async function online() {
   const vat = EXAMPLES.filter((e) => ["SK", "AT", "IT", "BE", "CHE"].includes(e[1])).map((e) => e[0]);
   let results;
   try {
-    const r = await fetch(`${APP}/api/v1/validate_vat_format`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vat_ids: vat }), signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`${API}/api/v1/validate_vat_format`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vat_ids: vat }), signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     results = (await r.json())?.results;
     if (!Array.isArray(results)) throw new Error("no results in the answer");

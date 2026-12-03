@@ -59,6 +59,7 @@ test("CO-1 both calls answer: the «confirmed» line, no warning", async () => {
   assert.match(r.out, /check: app has 16 tools; 5 example VAT IDs confirmed by validate_vat_format/, r.out);
   assert.doesNotMatch(r.out, /::warning::/);
   assert.equal(r.summary, "");
+  assert.equal(r.code, 0, r.out);
 });
 
 test("CO-2 the app cannot be reached: ::warning::, a summary line saying NOT checked, no «confirmed»", async () => {
@@ -66,6 +67,8 @@ test("CO-2 the app cannot be reached: ::warning::, a summary line saying NOT che
   assert.match(r.out, /::warning::app not reachable/);
   assert.match(r.summary, /App not reached: tool list and example numbers NOT checked/);
   assert.doesNotMatch(r.out, /IDs confirmed by/);
+  // warning, not red (#2231, decided by the master session): an outage of the app leaves the check green
+  assert.equal(r.code, 0, r.out);
 });
 
 test("CO-3 the tool list answers 500: a warning, nothing read as the tool list", async () => {
@@ -73,6 +76,8 @@ test("CO-3 the tool list answers 500: a warning, nothing read as the tool list",
   assert.match(r.out, /::warning::.*tool list.*HTTP 500/);
   assert.match(r.summary, /NOT checked/);
   assert.doesNotMatch(r.out, /IDs confirmed by/);
+  // warning, not red (#2231, decided by the master session): an outage of the app leaves the check green
+  assert.equal(r.code, 0, r.out);
 });
 
 test("CO-4 validate_vat_format answers 503 or without results: a warning, never «confirmed»", async () => {
@@ -82,6 +87,7 @@ test("CO-4 validate_vat_format answers 503 or without results: a warning, never 
     assert.match(r.summary, /example numbers NOT checked against the app/);
     assert.doesNotMatch(r.out, /IDs confirmed by/);
     assert.match(r.out, /check: app has 16 tools; example VAT IDs not confirmed by the app/);
+    assert.equal(r.code, 0, r.out);
   }
 });
 
@@ -89,4 +95,11 @@ test("CO-5 outside GitHub Actions: plain warning lines, no ::warning::", async (
   const r = await run("http://127.0.0.1:9", false);
   assert.match(r.out, /^warning: app not reachable/m);
   assert.doesNotMatch(r.out, /::warning::/);
+});
+
+test("CO-6 the test address changes only the two calls: a page check that fails still makes the run red", async () => {
+  // a fault the fake app cannot hide: CO-1's answers, but a tool the product page does not describe
+  const r = await run(await app(() => [200, { tools: [...TOOLS, "new_tool"].map((name) => ({ name })) }], okVat));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FAIL: tool new_tool of the app is neither on the product page/);
 });
