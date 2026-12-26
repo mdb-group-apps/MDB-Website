@@ -1,0 +1,24 @@
+# MDB Group
+
+> MDB Group s.r.o. is a company from Bratislava, Slovakia, that builds focused apps for specific industries.
+
+MDB B2B Check checks business partners live in official registers: EU VAT IDs, Swiss UIDs, EORI, Peppol, LEI, company registers and more, with source and time. In Claude, in any assistant that supports remote MCP servers, in the browser or from your own program. No account and no sign-in. Information only, not tax or legal advice.
+
+## MDB B2B Check
+
+- [Product page](https://mdb-group.info/apps/b2b-check/): what is checked, where it runs, examples and questions
+- [Connect](https://mdb-group.info/apps/b2b-check/connect/): how to add the server in Claude, ChatGPT and other assistants; the server address is https://b2b.mdb-group.info/mcp (MCP, Streamable HTTP, no sign-in)
+- [Countries](https://mdb-group.info/apps/b2b-check/countries/): which check in which country, and the system behind it
+- [Documentation](https://b2b.mdb-group.info/docs): all tools, countries and limits
+- [Web check](https://b2b.mdb-group.info/): up to 10 numbers at once in the browser, without an assistant
+- [HTTP interface](https://b2b.mdb-group.info/openapi.json): the same checks over HTTP for your own programs
+- [The app's own file for assistants](https://b2b.mdb-group.info/llms.txt)
+
+## MDB Group
+
+- [Home](https://mdb-group.info/): who we are and how we work
+- [Apps](https://mdb-group.info/apps/): all apps of MDB Group
+- [Imprint](https://mdb-group.info/imprint.html)
+- [Privacy policy](https://mdb-group.info/privacy.html)
+- [Terms](https://mdb-group.info/terms.html)
+- Contact: apps@mdb-group.info; everything about MDB B2B Check: b2b-check@mdb-group.info

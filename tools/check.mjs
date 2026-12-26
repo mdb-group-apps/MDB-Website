@@ -16,11 +16,15 @@
 //  8. shared design (D-C, #161): assets/mdb.css is the copy of MDB-apps design/mdb.css (its header says so), every
 //     font it names is in fonts/, and every page that loads assets/site.css loads assets/mdb.css right before it.
 //     Whether the copy equals MDB-apps is checked with tools/sync-design.mjs --check (MDB-apps is private).
+//  9. structured data and llms.txt (MDB-apps order 4115, part 1): the start page carries one block Organization, the
+//     product page of MDB B2B Check one block SoftwareApplication, no other page one; llms.txt exists; each says only
+//     what the pages say (tools/seo.mjs, tested by tools/seo.test.mjs)
 
 import { readFileSync, readdirSync, statSync, existsSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pageText, structuredData, checkStructuredData, checkLlms } from "./seo.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // CHECK_APP_URL: only for tools/check-online.test.mjs (a local fake app), and only for the two calls of online(); the
@@ -298,6 +302,32 @@ for (const p of appPages) {
     if (!s.includes('<link rel="stylesheet" href="/assets/mdb.css">\n<link rel="stylesheet" href="/assets/site.css">')) fail(`${rel(p)}: loads assets/site.css without assets/mdb.css right before it`);
   }
   console.log(`check: shared design loaded by ${pagesWithDesign} page(s)`);
+}
+
+// ---------- 9. structured data and llms.txt (order 4115, part 1)
+{
+  const TYPES = { "index.html": "Organization", "apps/b2b-check/index.html": "SoftwareApplication" };
+  const exists = (path) => {
+    const f = join(ROOT, path);
+    return existsSync(f) && (statSync(f).isFile() || existsSync(join(f, "index.html")));
+  };
+  for (const p of pages) {
+    const s = read(p);
+    const type = TYPES[rel(p)];
+    if (!type) {
+      if (structuredData(s).length) fail(`${rel(p)}: structured data on a page that should have none`);
+      continue;
+    }
+    for (const f of checkStructuredData(s, type, exists)) fail(`${rel(p)}: ${f}`);
+  }
+  const llmsFile = join(ROOT, "llms.txt");
+  if (!existsSync(llmsFile)) fail("llms.txt is missing");
+  else {
+    const texts = pages.map((p) => pageText(read(p)));
+    const named = pages.flatMap((p) => [...read(p).matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")));
+    for (const f of checkLlms(readFileSync(llmsFile, "utf8"), texts, exists, named)) fail(f);
+  }
+  console.log(`check: structured data on ${Object.keys(TYPES).length} page(s), llms.txt read`);
 }
 
 await online();
