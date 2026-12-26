@@ -19,12 +19,17 @@
 //  9. structured data and llms.txt (MDB-apps order 4115, part 1): the start page carries one block Organization, the
 //     product page of MDB B2B Check one block SoftwareApplication, no other page one; llms.txt exists; each says only
 //     what the pages say (tools/seo.mjs, tested by tools/seo.test.mjs)
+// 10. sitemap (order 4115, part 2): sitemap.xml lists every page but 404.html with the UTC day of the last commit that
+//     changed it, in the form tools/sitemap.mjs writes (tested by tools/sitemap.test.mjs); a checkout without history
+//     (fetch-depth 1) cannot tell and fails
 
 import { readFileSync, readdirSync, statSync, existsSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pageText, structuredData, checkStructuredData, checkLlms } from "./seo.mjs";
+import { expectedSitemap, compareSitemap } from "./sitemap.mjs";
+import { execFileSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // CHECK_APP_URL: only for tools/check-online.test.mjs (a local fake app), and only for the two calls of online(); the
@@ -328,6 +333,18 @@ for (const p of appPages) {
     for (const f of checkLlms(readFileSync(llmsFile, "utf8"), texts, exists, named)) fail(f);
   }
   console.log(`check: structured data on ${Object.keys(TYPES).length} page(s), llms.txt read`);
+}
+
+// ---------- 10. sitemap (order 4115, part 2)
+{
+  let shallow = "unknown";
+  try { shallow = execFileSync("git", ["-C", ROOT, "rev-parse", "--is-shallow-repository"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(); } catch (e) { fail(`sitemap: git cannot be read (${e.message.split("\n")[0]})`); }
+  if (shallow === "true") fail("sitemap: the checkout has no history (fetch-depth 1), so the dates of the pages cannot be read");
+  else if (shallow === "false") {
+    const want = expectedSitemap(ROOT, new Date().toISOString().slice(0, 10));
+    for (const f of compareSitemap(readFileSync(join(ROOT, "sitemap.xml"), "utf8"), want)) fail(f + " (node tools/sitemap.mjs writes it)");
+    console.log(`check: sitemap read, ${want.length} pages`);
+  }
 }
 
 await online();
