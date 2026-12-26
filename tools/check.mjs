@@ -30,6 +30,9 @@
 // 11. one language per page (order 4115, part 3): every page equals what tools/build-lang.mjs writes from its source
 //     (tested by tools/build-lang.test.mjs); each built page has <html lang> of its language, no element of the other
 //     language, and exactly one h1; 404.html has one h1 too
+// 12. the blog (MDB-apps order 4123): _src/blog/index.html is what tools/blog.mjs writes from the articles (none without
+//     an article); each built article carries its sources, its picture drawn by us, its date, the note on advice and
+//     one block BlogPosting, and the index of its language lists it (tools/blog.mjs, tested by tools/blog.test.mjs)
 
 import { readFileSync, readdirSync, statSync, existsSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -38,6 +41,7 @@ import { fileURLToPath } from "node:url";
 import { pageText, structuredData, checkStructuredData, checkLlms } from "./seo.mjs";
 import { expectedSitemap, compareSitemap } from "./sitemap.mjs";
 import { compareBuild } from "./build-lang.mjs";
+import { checkArticle, compareIndex } from "./blog.mjs";
 import { execFileSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -345,7 +349,7 @@ for (const p of appPages) {
   };
   for (const p of pages) {
     const s = read(p);
-    const type = TYPES[rel(p)];
+    const type = TYPES[rel(p)] || (/^(de\/)?blog\/[^/]+\/index\.html$/.test(rel(p)) ? "BlogPosting" : undefined);
     if (!type) {
       if (structuredData(s).length) fail(`${rel(p)}: structured data on a page that should have none`);
       continue;
@@ -389,6 +393,18 @@ for (const p of appPages) {
     if (new RegExp(`\\slang="${other}"`).test(s)) fail(`${r}: holds an element with lang="${other}"`);
   }
   console.log(`check: ${sources.length - 1} sources built into ${pages.length - 1} pages, one language and one h1 each`);
+}
+
+// ---------- 12. the blog (order 4123)
+{
+  for (const f of compareIndex(ROOT)) fail(f);
+  const articles = pages.filter((p) => /^(de\/)?blog\/[^/]+\/index\.html$/.test(rel(p)));
+  const site = { exists: (path) => existsSync(join(ROOT, path)) && statSync(join(ROOT, path)).isFile(), read: (path) => read(join(ROOT, path)) };
+  for (const p of articles) {
+    const idx = join(ROOT, rel(p).startsWith("de/") ? "de" : "", "blog", "index.html");
+    for (const f of checkArticle(read(p), rel(p), site, existsSync(idx) ? read(idx) : "")) fail(`${rel(p)}: ${f}`);
+  }
+  console.log(`check: blog read, ${articles.length / 2} article(s)`);
 }
 
 await online();

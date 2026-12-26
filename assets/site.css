@@ -72,3 +72,12 @@ footer a{display:inline-block}
 @media (max-width:400px){.pagehead h1{font-size:1.6rem;-webkit-hyphens:auto;hyphens:auto}}
 .lang a{font:inherit;font-size:.78rem;font-weight:600;letter-spacing:.05em;padding:4px 10px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:2px;text-decoration:none}
 .lang a[aria-current]{background:var(--petrol);border-color:var(--petrol);color:#fff}
+/* Blog (MDB-apps order 4123): the list of articles, an article, its picture, its source marks and sources */
+.posts{list-style:none;padding:0;margin:0}.posts li{padding:18px 0;border-bottom:1px solid var(--line)}.posts li:first-child{padding-top:0}
+.posts a{font-family:var(--head);font-weight:500;font-size:1.2rem;color:var(--petrol);text-decoration:none}.posts a:hover{text-decoration:underline}
+.posts time,.post .meta{display:block;color:var(--muted);font-size:.88rem;margin:4px 0 0}.posts p{margin:6px 0 0}
+.post .pagehead .meta{color:#C9D3DD}
+.post-pic{display:block;width:100%;height:auto;margin:0 0 24px;border:1px solid var(--line)}
+.post .fn{font-size:.75em;vertical-align:super;line-height:0;text-decoration:none;color:var(--accent);padding:0 1px}
+.post .advice{color:var(--muted);font-size:.9rem;border-left:3px solid var(--line);padding-left:12px;margin-top:28px}
+.post .sources{margin-top:28px;font-size:.9rem}.post .sources ol{padding-left:22px}.post .sources li{margin:0 0 6px;overflow-wrap:anywhere}
