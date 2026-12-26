@@ -21,7 +21,8 @@
 //     font it names is in fonts/, and every page that loads assets/site.css loads assets/mdb.css right before it.
 //     Whether the copy equals MDB-apps is checked with tools/sync-design.mjs --check (MDB-apps is private).
 //  9. structured data and llms.txt (MDB-apps order 4115, part 1): the start page carries one block Organization, the
-//     product page of MDB B2B Check one block SoftwareApplication, no other page one; llms.txt exists; each says only
+//     product page of MDB B2B Check one block SoftwareApplication, its page of questions one block FAQPage (part 4),
+//     no other page one; llms.txt exists; each says only
 //     what the pages say (tools/seo.mjs, tested by tools/seo.test.mjs)
 // 10. sitemap (order 4115, part 2): sitemap.xml lists every page but 404.html with the UTC day of the last commit that
 //     changed it, in the form tools/sitemap.mjs writes (tested by tools/sitemap.test.mjs); a checkout without history
@@ -330,7 +331,7 @@ for (const p of appPages) {
 
 // ---------- 9. structured data and llms.txt (order 4115, part 1)
 {
-  const TYPES = { "index.html": "Organization", "de/index.html": "Organization", "apps/b2b-check/index.html": "SoftwareApplication", "de/apps/b2b-check/index.html": "SoftwareApplication" };
+  const TYPES = { "index.html": "Organization", "de/index.html": "Organization", "apps/b2b-check/index.html": "SoftwareApplication", "de/apps/b2b-check/index.html": "SoftwareApplication", "apps/b2b-check/questions/index.html": "FAQPage", "de/apps/b2b-check/questions/index.html": "FAQPage" };
   const exists = (path) => {
     const f = join(ROOT, path);
     return existsSync(f) && (statSync(f).isFile() || existsSync(join(f, "index.html")));

@@ -9,6 +9,7 @@ MDB B2B Check checks business partners live in official registers: EU VAT IDs, S
 - [Product page](https://mdb-group.info/apps/b2b-check/): what is checked, where it runs, examples and questions
 - [Connect](https://mdb-group.info/apps/b2b-check/connect/): how to add the server in Claude, ChatGPT and other assistants; the server address is https://b2b.mdb-group.info/mcp (MCP, Streamable HTTP, no sign-in)
 - [Countries](https://mdb-group.info/apps/b2b-check/countries/): which check in which country, and the system behind it
+- [Questions](https://mdb-group.info/apps/b2b-check/questions/): checking a VAT ID in Claude or ChatGPT, without an account, which countries, and what the result means
 - [Documentation](https://b2b.mdb-group.info/docs): all tools, countries and limits
 - [Web check](https://b2b.mdb-group.info/): up to 10 numbers at once in the browser, without an assistant
 - [HTTP interface](https://b2b.mdb-group.info/openapi.json): the same checks over HTTP for your own programs
