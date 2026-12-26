@@ -95,3 +95,8 @@ test("LT-4 the note after a link and a line without a link are read: a word, an 
   assert.ok(f.some((x) => /sales@mdb-group\.info/.test(x)));
   assert.ok(f.some((x) => /«24»/.test(x)));
 });
+
+test("SD-10 the page text has no space before a punctuation mark that follows a tag, as a reader sees it", () => {
+  const t = pageText(page(undefined, "<p>Open <b>Customize</b>, then <code>B</code>. Step by step: <a href=\"/x/\">Connect</a>.</p>"));
+  assert.match(t, /Open Customize, then B\. Step by step: Connect\./);
+});

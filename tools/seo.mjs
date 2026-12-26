@@ -32,7 +32,8 @@ export function pageText(html) {
     .replace(/<script[\s\S]*?<\/script>/g, " ")
     .replace(/<style[\s\S]*?<\/style>/g, " ")
     .replace(/<[^>]+>/g, " ");
-  return squash(decode(body + " " + desc));
+  // a tag becomes a space, but no space stays before a punctuation mark: «<b>A</b>, B» reads «A, B»
+  return squash(decode(body + " " + desc)).replace(/ ([,.;:?!)])/g, "$1");
 }
 
 /** The text of each block <script type="application/ld+json"> of the page, in order. */
