@@ -4,10 +4,12 @@
 // A block of structured data passes when it parses, names https://schema.org and the expected type, stands once in the
 // page, and each of its values stands on the page: a text in the page's text (the body without tags, and the meta
 // description), a link among the page's own links (href, src, canonical) or, for an address of this site, as a file.
-// The keys of a schema.org class (CLASS_KEYS) are no facts of the page and are not read.
+// The keys of a schema.org class (CLASS_KEYS) are no facts of the page and are not read. The date of an article
+// (datePublished, dateModified) is shown in another form than it is written; tools/blog.mjs compares it with the
+// page's <time datetime> instead (order 4123).
 
 const SITE = "https://mdb-group.info";
-const CLASS_KEYS = new Set(["@context", "@type", "@id", "applicationCategory", "inLanguage"]);
+const CLASS_KEYS = new Set(["@context", "@type", "@id", "applicationCategory", "inLanguage", "datePublished", "dateModified"]);
 
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
 const decode = (s) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m]);
