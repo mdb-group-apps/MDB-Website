@@ -70,3 +70,5 @@ html:not(.js) .try form{display:none}
 /* footer links are written without spaces between them; inline-block lets them wrap on narrow screens */
 footer a{display:inline-block}
 @media (max-width:400px){.pagehead h1{font-size:1.6rem;-webkit-hyphens:auto;hyphens:auto}}
+.lang a{font:inherit;font-size:.78rem;font-weight:600;letter-spacing:.05em;padding:4px 10px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:2px;text-decoration:none}
+.lang a[aria-current]{background:var(--petrol);border-color:var(--petrol);color:#fff}

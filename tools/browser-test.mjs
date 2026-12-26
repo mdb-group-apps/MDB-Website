@@ -57,12 +57,12 @@ await context.route(`${APP}/**`, async (route) => {
 async function open(path, lang, width) {
   const page = await context.newPage();
   await page.setViewportSize({ width, height: 900 });
-  await page.addInitScript((l) => { try { localStorage.setItem("lang", l); } catch (e) {} }, lang);
   const consoleErrors = [];
   page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text()); });
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
   page.on("dialog", (d) => { errors.push(`${path}: a dialog opened (${d.message()})`); d.dismiss(); });
-  await page.goto(SITE + path, { waitUntil: "load" });
+  // since order 4115, part 3, each language has its own page: German under /de/
+  await page.goto(SITE + (lang === "de" ? "/de" : "") + path, { waitUntil: "load" });
   const ms = await page.evaluate(() => Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd));
   return { page, consoleErrors, ms };
 }

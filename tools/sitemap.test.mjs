@@ -82,3 +82,14 @@ test("SM-6 a file that holds the right pages in another form is a finding too (o
   assert.equal(f.length, 1);
   assert.match(f[0], /form/);
 });
+
+test("SM-7 a page in a folder that begins with «_» (the sources, not served) is left out; the German pages are listed", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, "_src", "apps"), { recursive: true });
+  writeFileSync(join(dir, "_src", "index.html"), "s");
+  writeFileSync(join(dir, "_src", "apps", "index.html"), "s");
+  mkdirSync(join(dir, "de"), { recursive: true });
+  writeFileSync(join(dir, "de", "index.html"), "d");
+  const files = expectedSitemap(dir, "2026-12-26").map((p) => p.file);
+  assert.deepEqual(files, ["index.html", "apps/index.html", "de/index.html"]);
+});
