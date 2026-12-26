@@ -4,7 +4,8 @@
 //
 // The pages are served from the local files under their real address https://mdb-group.info, so the
 // page's own Content-Security-Policy applies and the app sees the real origin. Every request is
-// recorded; only https://mdb-group.info and https://b2b.mdb-group.info are allowed, and no cookie may be set.
+// recorded; only https://mdb-group.info and https://b2b.mdb-group.info are allowed (and, once its token is set, the beacon
+// of Cloudflare Web Analytics, answered here), and no cookie may be set.
 // The error cases of the try-it form use recorded answers of the app (tools/fixtures/, built with the
 // app's own code from its recorded source answers). The visitor limit is never triggered against the
 // live app. With --live, two real calls go to the app: a valid number and a format error.
@@ -43,6 +44,16 @@ await context.route(`${SITE}/**`, (route) => {
   if (!existsSync(p)) return route.fulfill({ status: 404, body: "not found" });
   route.fulfill({ status: 200, contentType: TYPES[extname(p)] || "application/octet-stream", body: readFileSync(p) });
 });
+
+// the beacon of Cloudflare Web Analytics (MDB-apps order 4115, part 6), only once its token is set: answered here, never
+// sent to Cloudflare; its two hosts are allowed only when the pages carry it
+const BEACON_HOSTS = ["https://static.cloudflareinsights.com", "https://cloudflareinsights.com"];
+const BEACON_ON = readFileSync(join(ROOT, "index.html"), "utf8").includes("static.cloudflareinsights.com/beacon.min.js");
+for (const h of BEACON_HOSTS) {
+  await context.route(`${h}/**`, (route) => route.fulfill(h.includes("static.")
+    ? { status: 200, contentType: "text/javascript", body: "" }
+    : { status: 204, body: "" }));
+}
 
 // answer of the app for the next form call; null = let it go to the live app
 let next = null;
@@ -152,7 +163,8 @@ if (LIVE) {
 
 // ---------- requests and cookies
 const hosts = [...new Set(requests.map((u) => new URL(u).origin))];
-check(hosts.every((h) => h === SITE || h === APP), `requests to other hosts: ${hosts.join(", ")}`);
+check(hosts.every((h) => h === SITE || h === APP || (BEACON_ON && BEACON_HOSTS.includes(h))), `requests to other hosts: ${hosts.join(", ")}`);
+if (BEACON_ON) check(hosts.includes(BEACON_HOSTS[0]), "the pages carry the beacon, but it was not loaded");
 const cookies = await context.cookies();
 check(cookies.length === 0, `cookies set: ${cookies.map((c) => c.name).join(", ")}`);
 log.push(`requests: ${requests.length} to ${hosts.join(", ")}; cookies: ${cookies.length}`);

@@ -15,7 +15,10 @@
 //   - sets canonical and og:url to the page of the language, and adds rel="alternate" for en, de and x-default (en);
 //   - in German, points links to a page of the site at its German page (files, anchors, mail and other sites stay);
 //   - writes the Content-Security-Policy's script-src and style-src from the inline scripts and styles left (hashes)
-//     and 'self' for files of the site; 'none' when there is none.
+//     and 'self' for files of the site; 'none' when there is none;
+//   - with a site token in _src/analytics.json (MDB-apps order 4115, part 6), loads the beacon of Cloudflare Web
+//     Analytics before </body> of every page and allows it and its address in script-src and connect-src; without a
+//     token (today) nothing of it is in any page. The token is read only when the privacy text names the measuring.
 // Tested by tools/build-lang.test.mjs; tools/check.mjs compares the pages with the build.
 import { createHash } from "node:crypto";
 import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -67,9 +70,33 @@ function dropLang(html, other) {
 
 const sha = (text) => "'sha256-" + createHash("sha256").update(text, "utf8").digest("base64") + "'";
 
-function writePolicy(html) {
+const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
+const BEACON_TO = "https://cloudflareinsights.com";
+const TOKEN_FORM = /^[A-Za-z0-9]{16,64}$/;
+
+/**
+ * The site token of Cloudflare Web Analytics from _src/analytics.json, or "" when none is set (MDB-apps order 4115,
+ * part 6). A token is read only when the privacy text names «Cloudflare Web Analytics» in English and in German, so
+ * nothing measures before the text Marco released stands on the site. The token is public in every page; no secret.
+ * @param {string} config the text of _src/analytics.json
+ * @param {string} privacy the source of _src/privacy.html
+ */
+export function analyticsToken(config, privacy) {
+  const token = String(JSON.parse(config).cloudflareWebAnalyticsToken ?? "");
+  if (!token) return "";
+  if (!TOKEN_FORM.test(token)) throw new Error("_src/analytics.json: the token is not 16 to 64 letters and digits");
+  for (const lang of LANGS) {
+    if (!/Cloudflare Web Analytics/.test(dropLang(privacy.replace(/\r\n/g, "\n"), lang === "en" ? "de" : "en"))) {
+      throw new Error(`_src/analytics.json sets a token, but the privacy text (${lang}) does not name Cloudflare Web Analytics`);
+    }
+  }
+  return token;
+}
+
+function writePolicy(html, analytics) {
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => sha(m[1]));
   if (/<script src="\//.test(html)) scripts.push("'self'");
+  if (analytics) scripts.push(BEACON);
   const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => sha(m[1]));
   if (/<link rel="stylesheet" href="\//.test(html)) styles.push("'self'");
   return html.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]+)(">)/, (all, a, csp, b) => {
@@ -77,8 +104,13 @@ function writePolicy(html) {
       const key = x.split(/\s+/)[0];
       if (key === "script-src") return `script-src ${scripts.join(" ") || "'none'"}`;
       if (key === "style-src") return `style-src ${styles.join(" ") || "'none'"}`;
+      if (key === "connect-src" && analytics) return `${x} ${BEACON_TO}`;
       return x;
     });
+    if (analytics && !parts.some((x) => x.startsWith("connect-src"))) {
+      const at = parts.findIndex((x) => x.startsWith("base-uri"));
+      parts.splice(at < 0 ? parts.length : at, 0, `connect-src ${BEACON_TO}`);
+    }
     return a + parts.join("; ") + b;
   });
 }
@@ -101,8 +133,9 @@ function toGerman(html, file, pages) {
  * @param {string} file its path below _src/, with «/»
  * @param {"en"|"de"} lang
  * @param {Set<string>} pages the paths of every source page (for the German links)
+ * @param {string} [analytics] the site token of Cloudflare Web Analytics (analyticsToken), "" for none
  */
-export function buildPage(source, file, lang, pages) {
+export function buildPage(source, file, lang, pages, analytics = "") {
   const other = lang === "en" ? "de" : "en";
   const s = source.replace(/\r\n/g, "\n");
   for (const what of [["title", /<title lang="LANG">/], ["description", /<meta name="description" lang="LANG" /]]) {
@@ -122,7 +155,8 @@ export function buildPage(source, file, lang, pages) {
   const cur = (l) => (l === lang ? ' aria-current="page"' : "");
   out = out.replace(SWITCH_IN, `<div class="lang" role="group" aria-label="${lang === "de" ? "Sprache" : "Language"}">` +
     `<a href="${sitePath(file, "en")}" hreflang="en"${cur("en")}>EN</a><a href="${sitePath(file, "de")}" hreflang="de"${cur("de")}>DE</a></div>`);
-  return writePolicy(out);
+  if (analytics) out = out.replace(/<\/body>/, `<script type="module" src="${BEACON}" data-cf-beacon='{"token":"${analytics}"}'></script>\n</body>`);
+  return writePolicy(out, analytics);
 }
 
 /** Every source page below _src/, as paths with «/». */
@@ -143,10 +177,12 @@ export function sourceFiles(root) {
 export function buildAll(root) {
   const files = sourceFiles(root);
   const pages = new Set(files);
+  const cfg = join(root, "_src", "analytics.json");
+  const analytics = existsSync(cfg) ? analyticsToken(readFileSync(cfg, "utf8"), readFileSync(join(root, "_src", "privacy.html"), "utf8")) : "";
   const out = [];
   for (const file of files) {
     const source = readFileSync(join(root, "_src", file), "utf8");
-    for (const lang of LANGS) out.push([outPath(file, lang), buildPage(source, file, lang, pages)]);
+    for (const lang of LANGS) out.push([outPath(file, lang), buildPage(source, file, lang, pages, analytics)]);
   }
   return out;
 }
