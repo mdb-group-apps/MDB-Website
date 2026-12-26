@@ -107,3 +107,9 @@ test("BG-10 the skeleton of a new article holds both languages, the date, the pi
   assert.deepEqual(articleMeta("blog/first-steps/index.html", s).date, "2027-01-04");
   assert.throws(() => skeleton(frame, "First Steps", "2027-01-04"), /slug/);
 });
+
+test("BG-11 dateModified is refused: the page shows one date, so no second date could be compared", () => {
+  const f = check(page({ data: ld({ dateModified: "2026-12-30" }) }));
+  assert.equal(f.length, 1, f.join(" | "));
+  assert.match(f[0], /dateModified/);
+});

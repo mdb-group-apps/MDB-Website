@@ -100,3 +100,12 @@ test("SD-10 the page text has no space before a punctuation mark that follows a 
   const t = pageText(page(undefined, "<p>Open <b>Customize</b>, then <code>B</code>. Step by step: <a href=\"/x/\">Connect</a>.</p>"));
   assert.match(t, /Open Customize, then B\. Step by step: Connect\./);
 });
+
+test("SD-11 a date stands on the page like any value; only the dates of an article (BlogPosting) are left to tools/blog.mjs", () => {
+  const faq = { "@context": "https://schema.org", "@type": "FAQPage", name: "MDB Group s.r.o.", datePublished: "1999-01-01", dateModified: "1999-01-02" };
+  const f = checkStructuredData(page(faq), "FAQPage", exists);
+  assert.equal(f.length, 2, f.join(" | "));
+  assert.ok(f.some((x) => /datePublished: «1999-01-01»/.test(x)) && f.some((x) => /dateModified: «1999-01-02»/.test(x)), f.join(" | "));
+  const post = { ...faq, "@type": "BlogPosting" };
+  assert.deepEqual(checkStructuredData(page(post), "BlogPosting", exists), []);
+});

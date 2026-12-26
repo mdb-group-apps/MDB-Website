@@ -4,8 +4,8 @@
 // An article is a source _src/blog/<slug>/index.html with both languages, built like every page by
 // tools/build-lang.mjs. On the built page of each language (checkArticle):
 //   - one <article class="post"> with one h1 and one <time datetime="YYYY-MM-DD">;
-//   - one block BlogPosting: headline = the h1, datePublished = the date shown, inLanguage = the page's language, the
-//     author an Organization (no person), image = the picture;
+//   - one block BlogPosting: headline = the h1, datePublished = the date shown, no dateModified (the page shows one
+//     date), inLanguage = the page's language, the author an Organization (no person), image = the picture;
 //   - the picture: <img class="post-pic"> with an alt text, an SVG file of the site under /assets/blog/, drawn by us,
 //     without script and without a picture or link from outside;
 //   - every paragraph and list item of the text carries a source mark <a class="fn" href="#sN">[N]</a> (the note on
@@ -53,6 +53,7 @@ export function checkArticle(html, path, site, indexHtml) {
   else {
     if (data.headline !== h1[0]) f.push(`structured data headline «${data.headline}» is not the h1 «${h1[0]}»`);
     if (data.datePublished !== times[0]) f.push(`structured data datePublished ${data.datePublished} is not the date shown ${times[0]}`);
+    if ("dateModified" in data) f.push("structured data dateModified: the page shows one date, so leave dateModified out");
     if (data.inLanguage !== lang) f.push(`structured data inLanguage ${data.inLanguage} is not the page's language ${lang}`);
     if (data.author?.["@type"] !== "Organization") f.push("structured data author must be the Organization, never a person");
   }
