@@ -12,6 +12,18 @@ const CLASS_KEYS = new Set(["@context", "@type", "@id", "applicationCategory", "
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
 const decode = (s) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m]);
 const squash = (s) => s.replace(/\s+/g, " ").trim();
+const WORD = /[\p{L}\p{N}]/u;
+
+/** Does the value stand in the text as a whole, not as a part of a longer number or word («0» is not in «10»)? */
+export function standsIn(text, value) {
+  if (!value) return false;
+  for (let i = text.indexOf(value); i >= 0; i = text.indexOf(value, i + 1)) {
+    const before = text[i - 1] ?? " ";
+    const after = text[i + value.length] ?? " ";
+    if (!(WORD.test(value[0]) && WORD.test(before)) && !(WORD.test(value.at(-1)) && WORD.test(after))) return true;
+  }
+  return false;
+}
 
 /** The text a reader sees: the body without scripts, styles and tags, and the meta description. */
 export function pageText(html) {
@@ -63,7 +75,7 @@ export function checkStructuredData(html, type, exists) {
   const text = pageText(html);
   const links = linksOf(html);
   for (const [path, value] of leaves(data, "", [])) {
-    const ok = /^https?:\/\//.test(value) ? linkKnown(value, links, exists) : text.includes(squash(value));
+    const ok = /^https?:\/\//.test(value) ? linkKnown(value, links, exists) : standsIn(text, squash(value));
     if (!ok) findings.push(`structured data ${path}: «${value}» does not stand on the page`);
   }
   return findings;
@@ -72,7 +84,8 @@ export function checkStructuredData(html, type, exists) {
 /**
  * Findings of llms.txt (the form of llmstxt.org), as sentences; [] when it passes.
  * Each sentence of the summary and of the paragraphs stands in the text of a page; each link is a file of the site or
- * a link that a page already names. The notes after a link are not read.
+ * a link that a page already names. The note after a link and a list line without a link (the contact line) are read
+ * word by word: each address (https://…, an e-mail) stands on a page as a whole, and each other word stands on a page.
  * @param {string} text the file
  * @param {string[]} texts the page texts (pageText) of the site
  * @param {(path: string) => boolean} exists whether a path of the site is a file
@@ -85,16 +98,25 @@ export function checkLlms(text, texts, exists, named) {
   if (!first || !/^# \S/.test(first)) findings.push("llms.txt does not begin with a title «# …»");
   if (!lines.some((l) => /^> \S/.test(l))) findings.push("llms.txt has no summary «> …»");
   const all = texts.map(squash).join(" \u0000 ");
+  const words = new Set(all.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
   const links = new Set(named);
+  const readNote = (note) => {
+    const addresses = note.match(/https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || [];
+    for (const a of addresses) if (!standsIn(all, a) && !linkKnown(a, links, exists)) findings.push(`llms.txt: «${a}» stands on no page`);
+    let rest = note;
+    for (const a of addresses) rest = rest.replace(a, " ");
+    for (const w of new Set(rest.match(/[\p{L}\p{N}]+/gu) || [])) if (!words.has(w.toLowerCase())) findings.push(`llms.txt: the word «${w}» stands on no page`);
+  };
   for (const line of lines) {
     const t = line.trim();
     if (!t || t.startsWith("#")) continue;
     if (t.startsWith("- ")) {
       for (const m of t.matchAll(/\]\(([^)]+)\)/g)) if (!linkKnown(m[1], links, exists)) findings.push(`llms.txt links ${m[1]}, which is no page of the site and no link of a page`);
+      readNote(t.slice(2).replace(/\[[^\]]*\]\([^)]+\)/g, " "));
       continue;
     }
     const prose = t.replace(/^>\s*/, "");
-    for (const s of prose.split(/(?<=\.)\s+/)) if (s && !all.includes(squash(s))) findings.push(`llms.txt: «${s}» stands on no page`);
+    for (const s of prose.split(/(?<=\.)\s+/)) if (s && !standsIn(all, squash(s))) findings.push(`llms.txt: «${s}» stands on no page`);
   }
   return findings;
 }

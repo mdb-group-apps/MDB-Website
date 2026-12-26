@@ -7,7 +7,7 @@
 // its file holds internal notes (accounts, partner talks). So this public repo keeps no copy of it: the script takes
 // only the platforms where B2B Check is «gelistet», only their name and one link (the entry of the app, else the
 // platform), adds one sentence about the platform from NAMES below, and writes a box between the markers in
-// apps/b2b-check/index.html, in English and German. The box ends with a link to the page «Connect». Without a
+// _src/apps/b2b-check/index.html, in English and German (tools/build-lang.mjs then writes both pages). The box ends with a link to the page «Connect». Without a
 // listed platform the block stays empty and nothing shows. tools/check.mjs checks the block (form, links, both
 // languages alike). Keeping it in step with MDB-apps is a maintenance step: run this after a platform changes to or
 // from «gelistet» (README, «Checks»; plattformen.md, «Pflege»).
@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const PAGE = join(ROOT, "apps", "b2b-check", "index.html");
+export const PAGE = join(ROOT, "_src", "apps", "b2b-check", "index.html");
 export const APP = "b2b-check";
 
 /**
@@ -113,12 +113,12 @@ if (process.argv[1] && self.toLowerCase() === (await import("node:path")).resolv
   const want = apply(html, items);
   if (process.argv.includes("--check")) {
     if (want !== html) {
-      console.log("apps/b2b-check/index.html: «Available on» is not what the platform list gives; run without --check");
+      console.log("_src/apps/b2b-check/index.html: «Available on» is not what the platform list gives; run without --check");
       process.exit(1);
     }
     console.log(`«Available on» is up to date (${items.map((i) => i.id).join(", ") || "no listed platform"})`);
   } else {
     writeFileSync(PAGE, want.replace(/\n/g, nl));
-    console.log(`wrote «Available on» into apps/b2b-check/index.html: ${items.map((i) => i.id).join(", ") || "no listed platform"}`);
+    console.log(`wrote «Available on» into _src/apps/b2b-check/index.html: ${items.map((i) => i.id).join(", ") || "no listed platform"}`);
   }
 }

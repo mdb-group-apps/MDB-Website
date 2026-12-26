@@ -2,7 +2,11 @@
 // Exit code 1 if a check fails. Network checks (tool list and example numbers against the app)
 // are skipped with a warning when the app cannot be reached.
 //
-//  1. every page has English and German content, the same main menu (Home, Apps, MDB B2B Check) and the legal
+// Since order 4115, part 3, the bilingual pages are sources in _src/ (not served), and tools/build-lang.mjs writes from
+// each an English page at its old address and a German page under de/. Checks 1, 4, 5 and 7 read the sources (and
+// 404.html, which keeps both languages); the others read the pages the site serves.
+//
+//  1. every source has English and German content, the same main menu (Home, Apps, MDB B2B Check) and the legal
 //     links in the footer; the pages of an app carry the breadcrumb and the menu of the app
 //  2. internal links and anchors point to existing files and ids
 //  3. the Content-Security-Policy of each page matches its inline and external scripts and styles;
@@ -22,6 +26,9 @@
 // 10. sitemap (order 4115, part 2): sitemap.xml lists every page but 404.html with the UTC day of the last commit that
 //     changed it, in the form tools/sitemap.mjs writes (tested by tools/sitemap.test.mjs); a checkout without history
 //     (fetch-depth 1) cannot tell and fails
+// 11. one language per page (order 4115, part 3): every page equals what tools/build-lang.mjs writes from its source
+//     (tested by tools/build-lang.test.mjs); each built page has <html lang> of its language, no element of the other
+//     language, and exactly one h1; 404.html has one h1 too
 
 import { readFileSync, readdirSync, statSync, existsSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -29,6 +36,7 @@ import { join, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pageText, structuredData, checkStructuredData, checkLlms } from "./seo.mjs";
 import { expectedSitemap, compareSitemap } from "./sitemap.mjs";
+import { compareBuild } from "./build-lang.mjs";
 import { execFileSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,22 +52,29 @@ const warnings = [];
 const fail = (msg) => errors.push(msg);
 const warn = (msg) => warnings.push(msg);
 
-const pages = [];
-(function walk(dir) {
+function htmlFiles(dir, out = []) {
   for (const n of readdirSync(dir)) {
-    if (n.startsWith(".") || n === "tools" || n === "node_modules") continue;
+    if (n.startsWith(".") || n.startsWith("_") || n === "tools" || n === "node_modules") continue;
     const p = join(dir, n);
-    if (statSync(p).isDirectory()) walk(p);
-    else if (n.endsWith(".html")) pages.push(p);
+    if (statSync(p).isDirectory()) htmlFiles(p, out);
+    else if (n.endsWith(".html")) out.push(p);
   }
-})(ROOT);
+  return out;
+}
+// pages: what the site serves (English pages, German pages under de/, 404.html); sources: _src/ and 404.html
+const pages = htmlFiles(ROOT);
+const SRC = join(ROOT, "_src");
+const sources = [...htmlFiles(SRC), join(ROOT, "404.html")];
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
+// the path of a page or source below the site: a source _src/apps/index.html is apps/index.html
+const site = (p) => rel(p).replace(/^_src\//, "");
 // GitHub serves the files with LF; a Windows checkout can have CRLF. Hashes and sizes use LF.
 const read = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const appPages = pages.filter((p) => rel(p).startsWith("apps/"));
+const appSources = sources.filter((p) => site(p).startsWith("apps/"));
+const appPages = pages.filter((p) => /^(de\/)?apps\//.test(rel(p)));
 
-// ---------- 1. languages and menu
-for (const p of pages) {
+// ---------- 1. languages and menu (sources)
+for (const p of sources) {
   const s = read(p);
   if (!/lang="en"/.test(s.replace(/<html lang="en">/, "")) || !/lang="de"/.test(s)) fail(`${rel(p)}: English or German content missing`);
   const nav = s.match(/<nav aria-label="Main">([\s\S]*?)<\/nav>/);
@@ -73,13 +88,13 @@ for (const p of pages) {
   const footer = s.match(/<footer>([\s\S]*?)<\/footer>/);
   for (const legal of ["imprint.html", "privacy.html", "terms.html"]) if (!footer || !new RegExp(`href="/?${legal}"`).test(footer[1])) fail(`${rel(p)}: footer link to ${legal} missing`);
   // Pages of an app below the app list carry the breadcrumb and the menu of the app, right after the header.
-  if (/^apps\/[^/]+\//.test(rel(p))) {
+  if (/^apps\/[^/]+\//.test(site(p))) {
     const bar = s.match(/<\/header>\n<div class="crumbs"><div class="wrap"><nav aria-label="Breadcrumb"><ol>([\s\S]*?)<\/ol><\/nav><nav class="subnav" aria-label="[^"]+">([\s\S]*?)<\/nav><\/div><\/div>/);
     if (!bar) fail(`${rel(p)}: breadcrumb bar missing after the header`);
     else {
       if (!bar[1].startsWith('<li><a href="/">') || !bar[1].includes('<li><a href="/apps/">')) fail(`${rel(p)}: breadcrumb does not start with Home and Apps`);
       if (!/<li><span aria-current="page">[\s\S]+<\/span><\/li>$/.test(bar[1])) fail(`${rel(p)}: breadcrumb does not end with the current page`);
-      const self = "/" + rel(p).replace(/index\.html$/, "");
+      const self = "/" + site(p).replace(/index\.html$/, "");
       if (!new RegExp(`<a href="${self}" aria-current="page">`).test(bar[2])) fail(`${rel(p)}: the menu of the app does not mark this page as current`);
     }
   }
@@ -180,7 +195,7 @@ const EXAMPLES = [
   ["774-000-14-54", "NIP", "7740001454"],
   ["PL30 1020 1026 0000 1402 0355 0589", "IBAN", "PL30 1020 1026 0000 1402 0355 0589"],
 ];
-const appText = appPages.map(read).join("\n");
+const appText = appSources.map(read).join("\n");
 for (const [shown, rule, value] of EXAMPLES) {
   if (!RULES[rule](value)) fail(`example ${shown}: check digit wrong (${rule})`);
   if (!appText.includes(shown)) warn(`example ${shown} is no longer used on the app pages; remove it from the list`);
@@ -204,7 +219,7 @@ const COVER = {
   // the app lists verify_receipt again and this check fails until the page describes it and it is back here.
 };
 const OMIT = new Set([]);
-const product = read(join(ROOT, "apps/b2b-check/index.html"));
+const product = read(join(SRC, "apps/b2b-check/index.html"));
 const productEn = product.slice(product.indexOf('<div lang="en">'), product.indexOf('<div lang="de">'));
 for (const [tool, word] of Object.entries(COVER)) if (!productEn.includes(word)) fail(`product page: "${word}" (for ${tool}) missing`);
 
@@ -264,29 +279,29 @@ for (const p of appPages) {
     const a = product.indexOf(open);
     const b = product.indexOf(close);
     if (a < 0 || b < a || product.indexOf(open, a + 1) >= 0) {
-      fail(`apps/b2b-check/index.html: markers of «Available on» (${lang}) missing or twice`);
+      fail(`_src/apps/b2b-check/index.html: markers of «Available on» (${lang}) missing or twice`);
       continue;
     }
     const inner = product.slice(a + open.length, b).trim();
     const inLang = product.slice(0, a).lastIndexOf('<div lang="') === product.slice(0, a).lastIndexOf(`<div lang="${lang}">`);
-    if (!inLang) fail(`apps/b2b-check/index.html: «Available on» (${lang}) is not inside <div lang="${lang}">`);
+    if (!inLang) fail(`_src/apps/b2b-check/index.html: «Available on» (${lang}) is not inside <div lang="${lang}">`);
     if (!inner) {
       linksOf[lang] = [];
       continue;
     }
     const m = inner.match(new RegExp(`^<div class="listed"><h2>${TEXT[lang]}</h2>\\n<ul>\\n((?:<li><a href="https://[^"<>\\s]+">[^<>]+</a><span>[^<>]+</span></li>\\n)+)</ul>\\n<p class="more"><a href="${CONNECT.href}">[^<>]+</a></p></div>$`));
     if (!m) {
-      fail(`apps/b2b-check/index.html: «Available on» (${lang}) is not the box written by tools/sync-plattformen.mjs: ${inner.slice(0, 80)}`);
+      fail(`_src/apps/b2b-check/index.html: «Available on» (${lang}) is not the box written by tools/sync-plattformen.mjs: ${inner.slice(0, 80)}`);
       continue;
     }
     linksOf[lang] = [...m[1].matchAll(/<li><a href="([^"]+)">([^<]+)<\/a><span>([^<]+)<\/span><\/li>/g)].map(([, href, name, about]) => {
       const known = Object.values(NAMES).find((n) => n[lang] === name.replace(/&amp;/g, "&"));
-      if (!known) fail(`apps/b2b-check/index.html: «Available on» (${lang}) names an unknown platform «${name}»`);
-      else if (known.about?.[lang] !== about.replace(/&amp;/g, "&")) fail(`apps/b2b-check/index.html: «Available on» (${lang}): the sentence about «${name}» is not the one in tools/sync-plattformen.mjs`);
+      if (!known) fail(`_src/apps/b2b-check/index.html: «Available on» (${lang}) names an unknown platform «${name}»`);
+      else if (known.about?.[lang] !== about.replace(/&amp;/g, "&")) fail(`_src/apps/b2b-check/index.html: «Available on» (${lang}): the sentence about «${name}» is not the one in tools/sync-plattformen.mjs`);
       return href;
     });
   }
-  if (linksOf.en && linksOf.de && linksOf.en.join(" ") !== linksOf.de.join(" ")) fail("apps/b2b-check/index.html: «Available on» links differ between English and German");
+  if (linksOf.en && linksOf.de && linksOf.en.join(" ") !== linksOf.de.join(" ")) fail("_src/apps/b2b-check/index.html: «Available on» links differ between English and German");
   if (linksOf.en) console.log(`check: «Available on» lists ${linksOf.en.length} platform(s)`);
 }
 
@@ -311,7 +326,7 @@ for (const p of appPages) {
 
 // ---------- 9. structured data and llms.txt (order 4115, part 1)
 {
-  const TYPES = { "index.html": "Organization", "apps/b2b-check/index.html": "SoftwareApplication" };
+  const TYPES = { "index.html": "Organization", "de/index.html": "Organization", "apps/b2b-check/index.html": "SoftwareApplication", "de/apps/b2b-check/index.html": "SoftwareApplication" };
   const exists = (path) => {
     const f = join(ROOT, path);
     return existsSync(f) && (statSync(f).isFile() || existsSync(join(f, "index.html")));
@@ -345,6 +360,23 @@ for (const p of appPages) {
     for (const f of compareSitemap(readFileSync(join(ROOT, "sitemap.xml"), "utf8"), want)) fail(f + " (node tools/sitemap.mjs writes it)");
     console.log(`check: sitemap read, ${want.length} pages`);
   }
+}
+
+// ---------- 11. one language per page (order 4115, part 3)
+{
+  for (const f of compareBuild(ROOT)) fail(f);
+  for (const p of pages) {
+    const s = read(p);
+    const r = rel(p);
+    const h1 = (s.match(/<h1\b/g) || []).length;
+    if (h1 !== 1) fail(`${r}: ${h1} h1, expected exactly 1`);
+    if (r === "404.html") continue;
+    const lang = r.startsWith("de/") ? "de" : "en";
+    const other = lang === "en" ? "de" : "en";
+    if (!s.includes(`<html lang="${lang}" class="js ${lang}">`)) fail(`${r}: <html> is not lang="${lang}" class="js ${lang}"`);
+    if (new RegExp(`\\slang="${other}"`).test(s)) fail(`${r}: holds an element with lang="${other}"`);
+  }
+  console.log(`check: ${sources.length - 1} sources built into ${pages.length - 1} pages, one language and one h1 each`);
 }
 
 await online();

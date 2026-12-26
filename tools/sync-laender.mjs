@@ -5,7 +5,7 @@
 //
 // laender.json is generated in MDB-apps from the country tables of the app and its live switches
 // (b2b-check/test/country-overview.test.ts). This repo keeps no copy: the script writes the whole page
-// apps/b2b-check/countries/index.html from it. One table for both languages (country names in both, systems by
+// _src/apps/b2b-check/countries/index.html from it (tools/build-lang.mjs then writes the English and the German page). One table for both languages (country names in both, systems by
 // their short name), so the page stays small; a legend names each system with the page where a person can repeat
 // the check. Run it after laender.json changes (README, «Checks»).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const PAGE = join(ROOT, "apps", "b2b-check", "countries", "index.html");
+export const PAGE = join(ROOT, "_src", "apps", "b2b-check", "countries", "index.html");
 
 /** The column heads, per language, in the order of laender.json `checks`. A check missing here stops the script. */
 export const CHECK_TEXT = {
@@ -116,19 +116,22 @@ export function page(data) {
 <link rel="canonical" href="https://mdb-group.info/apps/b2b-check/countries/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MDB Group">
-<meta property="og:title" content="Countries – MDB B2B Check – MDB Group">
-<meta property="og:description" content="Which check MDB B2B Check offers in which country, and which official system the answer comes from.">
+<meta property="og:title" lang="en" content="Countries – MDB B2B Check – MDB Group">
+<meta property="og:title" lang="de" content="Länder – MDB B2B Check – MDB Group">
+<meta property="og:description" lang="en" content="Which check MDB B2B Check offers in which country, and which official system the answer comes from.">
+<meta property="og:description" lang="de" content="Was MDB B2B Check in welchem Land prüft und aus welchem System die Antwort kommt.">
 <meta property="og:url" content="https://mdb-group.info/apps/b2b-check/countries/">
 <meta property="og:image" content="https://mdb-group.info/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Countries – MDB B2B Check – MDB Group</title>
-<meta name="description" content="Which check MDB B2B Check offers in which country, and which official system the answer comes from.">
+<title lang="en">Countries – MDB B2B Check – MDB Group</title>
+<title lang="de">Länder – MDB B2B Check – MDB Group</title>
+<meta name="description" lang="en" content="Which check MDB B2B Check offers in which country, and which official system the answer comes from.">
+<meta name="description" lang="de" content="Was MDB B2B Check in welchem Land prüft und aus welchem System die Antwort kommt.">
 <link rel="stylesheet" href="/assets/mdb.css">
 <link rel="stylesheet" href="/assets/site.css">
-<script src="/assets/lang.js"></script>
 <script src="/assets/countries.js" defer></script>
 </head>
 <body class="home app">
@@ -158,7 +161,7 @@ ${rows.join("\n")}
 
 /** The page, with header and footer taken from the page «Connect», so the menus stay the same everywhere. */
 export function build(data) {
-  const connect = readFileSync(join(ROOT, "apps", "b2b-check", "connect", "index.html"), "utf8").replace(/\r\n/g, "\n");
+  const connect = readFileSync(join(ROOT, "_src", "apps", "b2b-check", "connect", "index.html"), "utf8").replace(/\r\n/g, "\n");
   const header = connect.slice(connect.indexOf("<header>"), connect.indexOf("<main id=\"main\">")).trimEnd();
   const footer = connect.slice(connect.indexOf("<footer>"), connect.indexOf("</footer>") + "</footer>".length);
   if (!header.startsWith("<header>") || !footer) throw new Error("header or footer not found in the page «Connect»");
@@ -182,11 +185,11 @@ if (process.argv[1] && self.toLowerCase() === resolve(process.argv[1]).toLowerCa
   let have = "";
   try { have = readFileSync(PAGE, "utf8").replace(/\r\n/g, "\n"); } catch {}
   if (process.argv.includes("--check")) {
-    if (want !== have) { console.log("apps/b2b-check/countries/index.html is not what laender.json gives; run without --check"); process.exit(1); }
+    if (want !== have) { console.log("_src/apps/b2b-check/countries/index.html is not what laender.json gives; run without --check"); process.exit(1); }
     console.log("countries page is up to date");
   } else {
     mkdirSync(dirname(PAGE), { recursive: true });
     writeFileSync(PAGE, want);
-    console.log(`wrote apps/b2b-check/countries/index.html: ${(want.match(/<tr><th scope="row">/g) || []).length} countries`);
+    console.log(`wrote _src/apps/b2b-check/countries/index.html: ${(want.match(/<tr><th scope="row">/g) || []).length} countries`);
   }
 }

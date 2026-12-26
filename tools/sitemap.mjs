@@ -3,7 +3,7 @@
 //   node tools/sitemap.mjs           writes sitemap.xml
 //   node tools/sitemap.mjs --check   exit 1 when sitemap.xml differs from what it would write
 //
-// A page is every .html file of the site but 404.html (folders starting with «.», tools/ and node_modules/ left out,
+// A page is every .html file of the site but 404.html (folders starting with «.» or «_», tools/ and node_modules/ left out,
 // as in tools/check.mjs). Its date is the day, in UTC, of the last commit that changed the file; a page changed in the
 // work tree or not yet committed gets today. So whoever changes a page runs this before the commit, and the date is
 // that commit's day. tools/check.mjs runs the comparison; the workflow checks out the whole history for it
@@ -32,7 +32,7 @@ function pageFiles(root) {
   const out = [];
   (function walk(dir) {
     for (const n of readdirSync(dir)) {
-      if (n.startsWith(".") || n === "tools" || n === "node_modules") continue;
+      if (n.startsWith(".") || n.startsWith("_") || n === "tools" || n === "node_modules") continue;
       const p = join(dir, n);
       if (statSync(p).isDirectory()) walk(p);
       else if (n.endsWith(".html")) out.push(relative(root, p).split(sep).join("/"));

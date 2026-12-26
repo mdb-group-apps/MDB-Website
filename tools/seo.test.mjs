@@ -58,10 +58,10 @@ test("SD-8 the keys of a schema.org class (type, id, category, language) are not
   assert.deepEqual(checkStructuredData(page(ld), "SoftwareApplication", exists), []);
 });
 
-const llms = (s) => checkLlms(s, ["A short description of the page.", "MDB Group s.r.o. builds apps in Bratislava."], exists, ["https://example.org/listed"]);
+const llms = (s) => checkLlms(s, ["A short description of the page.", "MDB Group s.r.o. builds apps in Bratislava.", "Contact: write to page@mdb-group.info."], exists, ["https://example.org/listed"]);
 
 test("LT-1 a file of the form of llmstxt.org whose sentences stand on a page passes", () => {
-  const s = "# MDB Group\n\n> A short description of the page.\n\nMDB Group s.r.o. builds apps in Bratislava.\n\n## Pages\n\n- [Apps](https://mdb-group.info/apps/): the catalogue\n- [Listed](https://example.org/listed)\n";
+  const s = "# MDB Group\n\n> A short description of the page.\n\nMDB Group s.r.o. builds apps in Bratislava.\n\n## Pages\n\n- [Apps](https://mdb-group.info/apps/): the apps of MDB Group\n- [Listed](https://example.org/listed)\n";
   assert.deepEqual(llms(s), []);
 });
 
@@ -76,4 +76,22 @@ test("LT-2 no title, no summary, a sentence that stands on no page: each a findi
 test("LT-3 a link to a missing page of the site, or to an address no page names, is a finding", () => {
   const s = "# MDB Group\n\n> A short description of the page.\n\n- [Gone](https://mdb-group.info/gone/)\n- [Other](https://example.org/other)\n";
   assert.equal(llms(s).length, 2);
+});
+
+test("SD-9 a value stands on the page only as a whole: «0» inside «10» or «MDB Grou» inside «MDB Group» is a finding", () => {
+  const body = "<p>MDB Group s.r.o. builds apps in Bratislava. Up to 10 numbers.</p>";
+  const ld = (price, name = "MDB Group s.r.o.") => ({ "@context": "https://schema.org", "@type": "SoftwareApplication", name, offers: { "@type": "Offer", price } });
+  assert.match(checkStructuredData(page(ld("0"), body), "SoftwareApplication", exists)[0], /offers\.price/);
+  assert.match(checkStructuredData(page(ld("10", "MDB Grou"), body), "SoftwareApplication", exists)[0], /name/);
+  assert.deepEqual(checkStructuredData(page(ld("10"), body), "SoftwareApplication", exists), []);
+});
+
+test("LT-4 the note after a link and a line without a link are read: a word, an address or a number no page has is a finding", () => {
+  const head = "# MDB Group\n\n> A short description of the page.\n\n";
+  assert.deepEqual(llms(head + "- [Apps](https://mdb-group.info/apps/): the apps of MDB Group in Bratislava\n- Contact: page@mdb-group.info\n"), [], "words and an address the pages have");
+  const f = llms(head + "- [Apps](https://mdb-group.info/apps/): free apps of MDB Group\n- Contact: sales@mdb-group.info\n- [Listed](https://example.org/listed): 24 apps\n");
+  assert.equal(f.length, 3, f.join(" | "));
+  assert.ok(f.some((x) => /«free»/.test(x)));
+  assert.ok(f.some((x) => /sales@mdb-group\.info/.test(x)));
+  assert.ok(f.some((x) => /«24»/.test(x)));
 });

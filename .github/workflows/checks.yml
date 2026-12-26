@@ -36,3 +36,5 @@ jobs:
         run: node tools/check.mjs
       - name: node --test tools/check-online.test.mjs
         run: node --test tools/check-online.test.mjs
+      - name: node --test tools/seo.test.mjs tools/sitemap.test.mjs tools/build-lang.test.mjs
+        run: node --test tools/seo.test.mjs tools/sitemap.test.mjs tools/build-lang.test.mjs
