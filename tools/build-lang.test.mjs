@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { buildPage, outPath, pageUrl } from "./build-lang.mjs";
+import { buildPage, outPath, pageUrl, analyticsToken } from "./build-lang.mjs";
 
 const sha = (t) => "'sha256-" + createHash("sha256").update(t, "utf8").digest("base64") + "'";
 const SWITCH = "<script>(function(){var l=null;try{l=localStorage.getItem('lang')}catch(e){}})();</script>";
@@ -100,4 +100,38 @@ test("BL-7 in German, links to pages go to their German page; files, anchors, ma
 test("BL-8 a source without its German title or description is refused, with the page named", () => {
   const s = src("").replace(/<title lang="de">[^<]*<\/title>\n/, "");
   assert.throws(() => buildPage(s, "apps/x/index.html", "de", PAGES), /apps\/x\/index\.html.*title/);
+});
+
+const TOKEN = "ab".repeat(16); // an invented site token of the right form (16 to 64 letters and digits)
+const policy = (out) => out.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1];
+
+test("BL-9 without a site token of Cloudflare Web Analytics no page names it, and the policy stays as it was", () => {
+  for (const lang of ["en", "de"]) {
+    const out = buildPage(src("<main>x</main>"), "apps/x/index.html", lang, PAGES, "");
+    assert.doesNotMatch(out, /cloudflareinsights/);
+    assert.doesNotMatch(policy(out), /connect-src/);
+  }
+});
+
+test("BL-10 with the token every page loads the beacon once before </body>, and the policy allows exactly it and its address", () => {
+  for (const lang of ["en", "de"]) {
+    const out = buildPage(src("<main>x</main>"), "apps/x/index.html", lang, PAGES, TOKEN);
+    const tag = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${TOKEN}"}'></script>`;
+    assert.equal(out.split(tag).length, 2);
+    assert.match(out, new RegExp(tag.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\n</body>"));
+    const csp = policy(out);
+    assert.match(csp, /script-src https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js(;|$)/);
+    assert.match(csp, /connect-src https:\/\/cloudflareinsights\.com(;|$)/);
+  }
+  const withApp = src("<main>x</main>").replace("base-uri 'none'", "connect-src https://b2b.mdb-group.info; base-uri 'none'");
+  assert.match(policy(buildPage(withApp, "apps/x/index.html", "en", PAGES, TOKEN)), /connect-src https:\/\/b2b\.mdb-group\.info https:\/\/cloudflareinsights\.com;/);
+});
+
+test("BL-11 the token is read only with the privacy text that names the measuring in both languages, and only in its form", () => {
+  const privacy = '<div lang="en"><p>We use Cloudflare Web Analytics.</p></div><div lang="de"><p>Wir nutzen Cloudflare Web Analytics.</p></div>';
+  assert.equal(analyticsToken('{"cloudflareWebAnalyticsToken": ""}', privacy), "");
+  assert.equal(analyticsToken(`{"cloudflareWebAnalyticsToken": "${TOKEN}"}`, privacy), TOKEN);
+  assert.throws(() => analyticsToken(`{"cloudflareWebAnalyticsToken": "${TOKEN}"}`, '<div lang="en"><p>We use Cloudflare Web Analytics.</p></div>'), /privacy/);
+  assert.throws(() => analyticsToken(`{"cloudflareWebAnalyticsToken": "${TOKEN}"}`, "<p>No measuring.</p>"), /privacy/);
+  assert.throws(() => analyticsToken('{"cloudflareWebAnalyticsToken": "abc\\"><script>"}', privacy), /token/);
 });

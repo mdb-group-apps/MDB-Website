@@ -125,6 +125,9 @@ for (const p of pages) {
 }
 
 // ---------- 3. Content-Security-Policy
+// GitHub Pages serves the site through Jekyll, which leaves out the folder _src/ of the sources; a file .nojekyll
+// would switch Jekyll off and publish _src/ (order 4115, part 6)
+if (existsSync(join(ROOT, ".nojekyll"))) fail(".nojekyll would publish _src/ (the sources stay unserved only through Jekyll)");
 const sha = (text) => "'sha256-" + createHash("sha256").update(text, "utf8").digest("base64") + "'";
 for (const p of pages) {
   const s = read(p);
@@ -142,9 +145,17 @@ for (const p of pages) {
   if (/<link rel="stylesheet" href="\//.test(s) && !(dir["style-src"] || []).includes("'self'")) fail(`${rel(p)}: external stylesheet needs style-src 'self'`);
   if (/\sstyle="/.test(s)) fail(`${rel(p)}: style attribute (blocked by the CSP)`);
   const usesTry = /src="\/assets\/try\.js"/.test(s);
+  // the beacon of Cloudflare Web Analytics (order 4115, part 6): only with the token of _src/analytics.json, which
+  // tools/build-lang.mjs reads; it is the one script from outside, and it may send only to its own address
+  const beacon = s.includes('<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=');
+  for (const sm of s.matchAll(/<script\b[^>]*\ssrc="(https?:)?\/\/([^"]*)"/g)) {
+    if (!(beacon && sm[0].includes("static.cloudflareinsights.com/beacon.min.js\""))) fail(`${rel(p)}: script from outside: //${sm[2]}`);
+  }
+  if (beacon && !(dir["script-src"] || []).includes("https://static.cloudflareinsights.com/beacon.min.js")) fail(`${rel(p)}: the beacon needs script-src https://static.cloudflareinsights.com/beacon.min.js`);
   const connect = (dir["connect-src"] || []).join(" ");
-  if (usesTry && connect !== APP) fail(`${rel(p)}: connect-src must be exactly ${APP}`);
-  if (!usesTry && connect) fail(`${rel(p)}: connect-src set although the page has no form`);
+  const want = [usesTry && APP, beacon && "https://cloudflareinsights.com"].filter(Boolean).join(" ");
+  if (usesTry && connect !== want) fail(`${rel(p)}: connect-src must be exactly ${want}`);
+  if (!usesTry && connect !== want) fail(want ? `${rel(p)}: connect-src must be exactly ${want}` : `${rel(p)}: connect-src set although the page has no form`);
 }
 // the try-it script talks to the app only
 const tryJs = read(join(ROOT, "assets/try.js"));
