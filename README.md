@@ -16,11 +16,11 @@ Static website of MDB Group s.r.o. on GitHub Pages (`main` is live at https://md
 3. Run `node tools/sitemap.mjs`, which adds the pages to `sitemap.xml`.
 4. Name only functions that are live, and use only example numbers that pass their check digit (add them to the list in `tools/check.mjs`).
 
-## Measuring visits (prepared, off)
+## Measuring visits (on)
 
-MDB-apps order 4115, part 6 (Marco: «Messen: Cloudflare»). The place of Cloudflare Web Analytics is built, and it is off: `_src/analytics.json` holds `"cloudflareWebAnalyticsToken": ""`, and without a token no page carries anything of it.
+MDB-apps order 4115, part 6 (Marco: «Messen: Cloudflare»). Cloudflare Web Analytics is on: Marco added the site at Cloudflare himself (27.12.2026, «JS Snippet installation»), and `_src/analytics.json` holds its site token. Without a token no page carries anything of it.
 
-Switching it on is Marco's (a privacy text and a go-live), in one pull request:
+Switching it on was Marco's (a privacy text and a go-live); these were the steps:
 
 1. The privacy text he released, in English and German, naming «Cloudflare Web Analytics», in `_src/privacy.html`. `node tools/build-lang.mjs` refuses a token while the text does not name it in both languages.
 2. The site token from his hand step at Cloudflare (Web Analytics, «Add a site», mdb-group.info, without the proxy) into `_src/analytics.json`. The token stands in every page; it is no secret.
