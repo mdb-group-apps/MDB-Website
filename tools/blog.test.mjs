@@ -124,7 +124,7 @@ test("BG-11 dateModified is refused: the page shows one date, so no second date 
 // src/core/roles/marketing/article.ts of MDB-Firma, line by line; its question, texts and sources are invented.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SLUG = "can-my-supplier-receive-e-invoices";
-const FILE = readFileSync(join(ROOT, "tools", "fixtures", `${SLUG}.json`), "utf8").replace(/\r\n/g, "\n");
+const FILE = readFileSync(join(ROOT, "tools", "fixtures", `${SLUG}.txt`), "utf8").replace(/\r\n/g, "\n");
 const FRAME = readFileSync(join(ROOT, "_src", "apps", "index.html"), "utf8");
 const swap = (from, to) => { assert.ok(FILE.includes(from), `the fixture holds ${from}`); return FILE.replace(from, () => to); };
 
@@ -211,19 +211,19 @@ test("BG-16 the call writes the article's folder and nothing else, changes nothi
     rmSync(join(dir, "_src", "blog"), { recursive: true, force: true });
     const all = () => readdirSync(dir, { recursive: true }).map(String).filter((f) => statSync(join(dir, f)).isFile()).sort();
     const run = (tool, ...args) => { const r = spawnSync(process.execPath, [join(dir, "tools", tool), ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
-    const file = join(dir, "tools", "fixtures", `${SLUG}.json`);
+    const file = join(dir, "tools", "fixtures", `${SLUG}.txt`);
     const page = join(dir, "_src", "blog", SLUG, "index.html");
     const before = all();
 
     // a file that lacks a field writes nothing, nor does a file without a slug for a name
-    const lacking = join(dir, "tools", "fixtures", "lacking.json");
+    const lacking = join(dir, "tools", "fixtures", "lacking.txt");
     writeFileSync(lacking, FILE.replace(/^Title: .*\n/m, ""));
     const bad = run("blog.mjs", lacking);
     assert.equal(bad.code, 1);
     assert.match(bad.out, /English title/);
     assert.match(bad.out, /nothing written/);
     rmSync(lacking);
-    const copy = join(dir, "tools", "fixtures", `${SLUG} (1).json`);
+    const copy = join(dir, "tools", "fixtures", `${SLUG} (1).txt`);
     writeFileSync(copy, FILE);
     assert.match(run("blog.mjs", copy).out, /slug/);
     rmSync(copy);
@@ -271,7 +271,7 @@ test("BG-17 without a date the first call takes today", () => {
     for (const d of ["tools", "_src"]) cpSync(join(ROOT, d), join(dir, d), { recursive: true });
     const day = () => new Date().toLocaleDateString("sv-SE");
     const from = day();
-    const r = spawnSync(process.execPath, [join(dir, "tools", "blog.mjs"), join(dir, "tools", "fixtures", `${SLUG}.json`)], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, [join(dir, "tools", "blog.mjs"), join(dir, "tools", "fixtures", `${SLUG}.txt`)], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const got = articleMeta("x", readFileSync(join(dir, "_src", "blog", SLUG, "index.html"), "utf8")).date;
     assert.ok([from, day()].includes(got), got);

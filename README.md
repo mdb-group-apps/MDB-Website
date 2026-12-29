@@ -36,11 +36,11 @@ MDB-apps order 4123. Today the blog is an empty, tested frame: no article stands
 3. Draw the picture as `assets/blog/<slug>.svg` (our own drawing, 1200 × 630, the colours of `assets/mdb.css`, no text in it, no script, nothing loaded from outside).
 4. Run `node tools/blog.mjs` (writes the list `_src/blog/index.html`, newest first, both languages), `node tools/build-lang.mjs`, commit, then `node tools/sitemap.mjs` (the blog pages enter `sitemap.xml` like every page) and `node tools/check.mjs`.
 
-An article of the app «Firma» comes as a file (MDB-apps order 4249): the owner downloads it there and attaches it to the order. In place of steps 1 and 2, `node tools/blog.mjs <file.json> [YYYY-MM-DD]` writes `_src/blog/<slug>/index.html` from it, both languages, and nothing else. Steps 3 and 4 follow as above.
+An article of the app «Firma» comes as a file (MDB-apps order 4249): the owner downloads it there and attaches it to the order. In place of steps 1 and 2, `node tools/blog.mjs <file.txt> [YYYY-MM-DD]` writes `_src/blog/<slug>/index.html` from it, both languages, and nothing else. Steps 3 and 4 follow as above.
 
 - `<slug>` is the name of the file. The app makes it from the German title; rename the file first for another address.
 - The date is the day it goes live. The file carries none: without one it is today, or the date the page already has.
-- In spite of its name the file holds no JSON but fixed lines of plain text, as `src/core/roles/marketing/article.ts` of MDB-Firma writes them (`readArticle()` in `tools/blog.mjs`; an example: `tools/fixtures/can-my-supplier-receive-e-invoices.json`). When the form changes there, it changes here.
+- The file holds fixed lines of plain text, as `src/core/roles/marketing/article.ts` of MDB-Firma writes them (`readArticle()` in `tools/blog.mjs`; an example: `tools/fixtures/can-my-supplier-receive-e-invoices.txt`). When the form changes there, it changes here.
 - A file that lacks something the page needs is refused with the name of the field, and nothing is written. Its text is taken as text, never as HTML.
 - The same file again changes nothing. A page that is not what the file gives (changed by hand, or a new version of the article) is not overwritten: delete it first.
 - The call names the idea of the picture, which is still to be drawn, and what the article leaves open; neither stands on the page.

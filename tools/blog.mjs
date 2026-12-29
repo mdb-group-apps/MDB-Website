@@ -16,7 +16,7 @@
 //   - no placeholder «TODO» is left.
 // `node tools/blog.mjs new <slug> <YYYY-MM-DD>` writes the skeleton of a new article (skeleton()): both languages, the
 // date, the place of the picture, one source, and placeholders «TODO» that keep check 12 red until they are filled.
-// `node tools/blog.mjs <file.json> [YYYY-MM-DD]` writes the page of an article from the file the «Firma» offers as a
+// `node tools/blog.mjs <file.txt> [YYYY-MM-DD]` writes the page of an article from the file the «Firma» offers as a
 // download (MDB-apps order 4249): _src/blog/<slug>/index.html and nothing else; <slug> is the name of the file. Without
 // a date it is today, or the date the page already has. The same file again changes nothing; a page that differs from
 // what the file gives is never overwritten. The file's form is readArticle(); its text is information, never HTML.
@@ -223,9 +223,9 @@ const FORM = {
 };
 
 /**
- * The article in the file the «Firma» offers. In spite of its name «<slug>.json» the file holds no JSON: it is the
- * article's result, fixed lines of plain text, as src/core/roles/marketing/article.ts of MDB-Firma writes and reads
- * them (decided on MDB-apps order 4128, comment 8155161757). The file carries neither the slug nor a date.
+ * The article in the file the «Firma» offers: the article's result, fixed lines of plain text, as
+ * src/core/roles/marketing/article.ts of MDB-Firma writes and reads them (decided on MDB-apps order 4128, comment
+ * 8155161757). The file carries neither the slug nor a date.
  * Throws an Error that names the first field the page needs and the file lacks.
  */
 export function readArticle(fileText) {
@@ -319,7 +319,7 @@ export function articlePage(frame, slug, date, article) {
 /** Writes the page of the article in `file` below `root`; says what it did, or throws and has written nothing. */
 function writeFromFile(root, file, date) {
   const article = readArticle(readFileSync(file, "utf8"));
-  const slug = basename(file).replace(/\.json$/, "");
+  const slug = basename(file).replace(/\.txt$/, "");
   const rel = `_src/blog/${slug}/index.html`;
   const page = join(root, rel);
   const have = existsSync(page) ? readFileSync(page, "utf8").replace(/\r\n/g, "\n") : null;
@@ -396,7 +396,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, out);
     console.log(`blog: skeleton written to _src/blog/${slug}/index.html; the picture goes to assets/blog/${slug}.svg`);
-  } else if (/\.json$/.test(process.argv[2] ?? "")) {
+  } else if (/\.txt$/.test(process.argv[2] ?? "")) {
     try {
       for (const x of writeFromFile(root, process.argv[2], process.argv[3])) console.log(`blog: ${x}`);
     } catch (e) {

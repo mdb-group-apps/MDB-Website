@@ -34,7 +34,7 @@ Belege:
 2. Die Abfrage ist auf 60 Aufrufe in der Minute begrenzt. [2]
    Stelle: auf 60 Aufrufe in der Minute begrenzt
 Bild: Ein Verzeichnis als Kartei mit einem Haken an einer Karte. Ruhige Farben, kein Text im Bild.
-Wörter: Deutsch 38, English 41
+Wörter: Deutsch 40, English 41
 Offen:
 - Ob jedes Land dasselbe Verzeichnis nutzt.
 Länge: ausserhalb von 600 bis 1000 Wörtern.
