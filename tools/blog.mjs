@@ -16,10 +16,14 @@
 //   - no placeholder «TODO» is left.
 // `node tools/blog.mjs new <slug> <YYYY-MM-DD>` writes the skeleton of a new article (skeleton()): both languages, the
 // date, the place of the picture, one source, and placeholders «TODO» that keep check 12 red until they are filled.
+// `node tools/blog.mjs <file.json> [YYYY-MM-DD]` writes the page of an article from the file the «Firma» offers as a
+// download (MDB-apps order 4249): _src/blog/<slug>/index.html and nothing else; <slug> is the name of the file. Without
+// a date it is today, or the date the page already has. The same file again changes nothing; a page that differs from
+// what the file gives is never overwritten. The file's form is readArticle(); its text is information, never HTML.
 // The index _src/blog/index.html is written by `node tools/blog.mjs` from the articles (newest first, both languages);
 // without an article there is none. tools/check.mjs runs both. Tested by tools/blog.test.mjs.
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, rmSync, mkdirSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SITE = "https://mdb-group.info";
@@ -138,16 +142,21 @@ const ADVICE = {
 };
 const WORDS = { en: { sources: "Sources", alt: "TODO alt text: what the drawing shows" }, de: { sources: "Quellen", alt: "TODO Alternativtext: was die Zeichnung zeigt" } };
 
+/** A text as it stands in HTML, in an element or in an attribute. */
+const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const realDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+
 /**
- * The source of a new article: both languages, the date, the picture's place, one source and only placeholders «TODO»
- * to fill. Until every «TODO» is gone, check 12 of tools/check.mjs fails, so a skeleton never goes live by mistake.
- * @param {string} frame the page «Apps» as a source (head, header and footer are taken from it)
+ * The source of an article in the frame of the site: head, header and footer from the page «Apps», both languages.
+ * @param {string} frame the page «Apps» as a source
  * @param {string} slug lower-case letters, digits and hyphens: the address /blog/<slug>/ and the picture <slug>.svg
  * @param {string} date YYYY-MM-DD, the day it is published
+ * @param {Record<"en"|"de", {title: string, desc: string, alt: string, body: string, sources: string}>} per title,
+ *   description and alt text as plain text; body and the list items of the sources as HTML
  */
-export function skeleton(frame, slug, date) {
+function frameArticle(frame, slug, date, per) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw new Error(`slug «${slug}»: only lower-case letters, digits and hyphens`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new Error(`date «${date}»: YYYY-MM-DD`);
+  if (!realDate(date)) throw new Error(`date «${date}»: YYYY-MM-DD`);
   const s = frame.replace(/\r\n/g, "\n");
   const a = s.indexOf('<main id="main">');
   const b = s.indexOf("</main>");
@@ -159,29 +168,173 @@ export function skeleton(frame, slug, date) {
     .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`)
     .replace(/ aria-current="page"/g, "");
   for (const l of ["en", "de"]) {
+    const title = `${esc(per[l].title)} – MDB Group`;
+    const desc = esc(per[l].desc);
     head = head
-      .replace(new RegExp(`(<meta property="og:title" lang="${l}" content=")[^"]*(">)`), "$1TODO title – MDB Group$2")
-      .replace(new RegExp(`(<meta property="og:description" lang="${l}" content=")[^"]*(">)`), "$1TODO description$2")
-      .replace(new RegExp(`<title lang="${l}">[^<]*</title>`), `<title lang="${l}">TODO title – MDB Group</title>`)
-      .replace(new RegExp(`(<meta name="description" lang="${l}" content=")[^"]*(">)`), "$1TODO description$2");
+      .replace(new RegExp(`(<meta property="og:title" lang="${l}" content=")[^"]*(">)`), (_, x, y) => x + title + y)
+      .replace(new RegExp(`(<meta property="og:description" lang="${l}" content=")[^"]*(">)`), (_, x, y) => x + desc + y)
+      .replace(new RegExp(`<title lang="${l}">[^<]*</title>`), () => `<title lang="${l}">${title}</title>`)
+      .replace(new RegExp(`(<meta name="description" lang="${l}" content=")[^"]*(">)`), (_, x, y) => x + desc + y);
   }
+  // «<» as an escape of JSON: no text ends the block or begins a tag in it
   const ld = (l) => `<script type="application/ld+json" lang="${l}">` + JSON.stringify({
-    "@context": "https://schema.org", "@type": "BlogPosting", "@id": url + "#article", headline: "TODO title",
+    "@context": "https://schema.org", "@type": "BlogPosting", "@id": url + "#article", headline: per[l].title,
     datePublished: date, inLanguage: l, image: SITE + pic, mainEntityOfPage: url,
     author: { "@type": "Organization", "@id": `${SITE}/#organization`, name: "MDB Group s.r.o." },
     publisher: { "@id": `${SITE}/#organization` },
-  }) + "</script>\n";
-  head = head.replace("</head>", ld("en") + ld("de") + "</head>");
+  }).replace(/</g, "\\u003c") + "</script>\n";
+  head = head.replace("</head>", () => ld("en") + ld("de") + "</head>");
   const part = (l) => `<div lang="${l}">
-<section class="pagehead"><div class="wrap"><h1>TODO title</h1><p class="meta"><time datetime="${date}">${LONG[l](date)}</time></p></div></section>
+<section class="pagehead"><div class="wrap"><h1>${esc(per[l].title)}</h1><p class="meta"><time datetime="${date}">${LONG[l](date)}</time></p></div></section>
 <section class="section"><div class="wrap"><div class="narrow">
-<img class="post-pic" src="${pic}" alt="${WORDS[l].alt}" width="1200" height="630">
-<p>TODO a paragraph; every paragraph names its source <a class="fn" href="#s1">[1]</a>.</p>
+<img class="post-pic" src="${pic}" alt="${esc(per[l].alt)}" width="1200" height="630">
+${per[l].body}
 <p class="advice">${ADVICE[l]}</p>
-<section class="sources"><h2>${WORDS[l].sources}</h2><ol><li id="s1"><a href="https://TODO.invalid/">TODO the public page that carries the statement</a></li></ol></section>
+<section class="sources"><h2>${WORDS[l].sources}</h2><ol>${per[l].sources}</ol></section>
 </div></div></section>
 </div>`;
   return head + `<main id="main">\n<article class="post">\n${part("en")}\n${part("de")}\n</article>\n` + s.slice(b);
+}
+
+/**
+ * The source of a new article: both languages, the date, the picture's place, one source and only placeholders «TODO»
+ * to fill. Until every «TODO» is gone, check 12 of tools/check.mjs fails, so a skeleton never goes live by mistake.
+ * The parameters are those of frameArticle().
+ */
+export function skeleton(frame, slug, date) {
+  const per = (l) => ({
+    title: "TODO title", desc: "TODO description", alt: WORDS[l].alt,
+    body: '<p>TODO a paragraph; every paragraph names its source <a class="fn" href="#s1">[1]</a>.</p>',
+    sources: '<li id="s1"><a href="https://TODO.invalid/">TODO the public page that carries the statement</a></li>',
+  });
+  return frameArticle(frame, slug, date, { en: per("en"), de: per("de") });
+}
+
+// ---------- the article of the «Firma» (MDB-apps order 4249)
+
+const MARK = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+const marksOf = (t) => [...t.matchAll(MARK)].flatMap((m) => m[1].split(",").map((n) => Number(n.trim())));
+/** What the «Firma» writes in place of an idea or an alt text that named an address or a file. */
+const NOT_THERE = "offen (die Antwort nannte eine Adresse oder eine Datei)";
+/** The lines around each language's text in the file. The page carries the website's own note (ADVICE). */
+const FORM = {
+  de: { name: "German", head: "Deutsch:", title: "Titel: ", desc: "Beschreibung: ", note: "Hinweis: Dieser Artikel ist eine Information und keine Steuer- oder Rechtsberatung.", alt: "Alt-Text: " },
+  en: { name: "English", head: "English:", title: "Title: ", desc: "Description: ", note: "Note: This article is information and not tax or legal advice.", alt: "Alt text: " },
+};
+
+/**
+ * The article in the file the «Firma» offers. In spite of its name «<slug>.json» the file holds no JSON: it is the
+ * article's result, fixed lines of plain text, as src/core/roles/marketing/article.ts of MDB-Firma writes and reads
+ * them (decided on MDB-apps order 4128, comment 8155161757). The file carries neither the slug nor a date.
+ * Throws an Error that names the first field the page needs and the file lacks.
+ */
+export function readArticle(fileText) {
+  const body = fileText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  if (/[\u0000-\u0009\u000b-\u001f\u007f]/.test(body)) throw new Error("the file holds a control character");
+  const lines = body.split("\n");
+  let at = 0;
+  const lacks = (what, line) => new Error(`the file lacks the ${what} (line ${at + 1}, expected «${line}»)`);
+  const after = (prefix, what) => {
+    if (!(lines[at] ?? "").startsWith(prefix)) throw lacks(what, prefix);
+    const value = lines[at].slice(prefix.length).replace(/\s+/g, " ").trim();
+    if (value === "" || value === NOT_THERE) throw lacks(what, prefix + "…");
+    at += 1;
+    return value;
+  };
+  const line = (want, what) => { if (lines[at] !== want) throw lacks(what, want); at += 1; };
+  const textOf = (l) => {
+    const f = FORM[l];
+    line(f.head, `${f.name} text`);
+    const title = after(f.title, `${f.name} title`);
+    const desc = after(f.desc, `${f.name} description`);
+    line("Text:", `${f.name} text`);
+    const end = lines.indexOf(f.note, at);
+    if (end < 0) throw lacks(`${f.name} note on advice`, f.note);
+    const blocks = lines.slice(at, end).map((x) => (x.startsWith("## ") ? { kind: "h", text: x.slice(3) } : x.startsWith("- ") ? { kind: "li", text: x.slice(2) } : { kind: "p", text: x }));
+    if (!blocks.some((b) => b.kind !== "h") || blocks.some((b) => !b.text.trim())) throw lacks(`${f.name} text`, "a paragraph with its source");
+    at = end + 1;
+    return { title, desc, blocks, alt: after(f.alt, `${f.name} alt text`) };
+  };
+
+  after("Frage: ", "question");
+  after("Belegliste: ", "id of the list of evidence");
+  after("Entwurf: ", "id of the draft");
+  const de = textOf("de");
+  const en = textOf("en");
+  line("Quellen:", "sources");
+  const sources = [];
+  for (; lines[at] !== undefined && lines[at] !== "Belege:"; at += 1) {
+    const n = sources.length + 1;
+    const m = lines[at].match(/^(\d+)\. (.*) \(gelesen am (\d{2})\.(\d{2})\.(\d{4})\)$/);
+    if (!m || Number(m[1]) !== n) throw lacks(`sources, numbered 1, 2, 3 …`, `${n}. <address> (gelesen am dd.mm.yyyy)`);
+    const day = `${m[5]}-${m[4]}-${m[3]}`;
+    if (!/^https?:\/\/[^\s/]+\.[^\s/]+(?:\/\S*)?$/.test(m[2])) throw new Error(`source ${n} has no public address: «${short(m[2])}»`);
+    if (!realDate(day)) throw new Error(`source ${n} has no day it was read: «${m[3]}.${m[4]}.${m[5]}»`);
+    sources.push({ address: m[2], day });
+  }
+  if (!sources.length) throw lacks("sources", "1. <address> (gelesen am dd.mm.yyyy)");
+  line("Belege:", "evidence");
+  while (/^\d+\. /.test(lines[at] ?? "")) { at += 1; after("   Stelle: ", "quoted place of a statement"); }
+  const picture = after("Bild: ", "idea of the picture");
+  after("Wörter: ", "count of the words");
+  const open = [];
+  if (lines[at] === "Offen: keine") at += 1;
+  else {
+    line("Offen:", "line on what is open");
+    for (; (lines[at] ?? "").startsWith("- "); at += 1) open.push(lines[at].slice(2));
+  }
+
+  // what check 12 asks of the text, said before a page is written
+  for (const l of ["de", "en"]) {
+    const { blocks } = { de, en }[l];
+    const said = (b) => `the ${FORM[l].name} text, «${short(b.text)}»`;
+    for (const b of blocks) {
+      const marks = marksOf(b.text);
+      if (b.kind !== "h" && !marks.length) throw new Error(`${said(b)}: names no source`);
+      for (const n of marks) if (!(n >= 1 && n <= sources.length)) throw new Error(`${said(b)}: the mark [${n}] has no source`);
+    }
+    const named = new Set(blocks.flatMap((b) => marksOf(b.text)));
+    for (let n = 1; n <= sources.length; n += 1) if (!named.has(n)) throw new Error(`the ${FORM[l].name} text names source ${n} nowhere`);
+  }
+  return { de, en, sources, picture, open };
+}
+
+/** The source of the page of an article as readArticle() gives it; frame, slug and date as in frameArticle(). */
+export function articlePage(frame, slug, date, article) {
+  const READ = { en: (d) => `read on ${d}`, de: (d) => `gelesen am ${d}` };
+  const marked = (t) => esc(t.trim()).replace(MARK, (_, inner) => inner.split(",").map((n) => `<a class="fn" href="#s${Number(n)}">[${Number(n)}]</a>`).join(" "));
+  const per = (l) => {
+    const { title, desc, alt, blocks } = article[l];
+    const body = blocks.flatMap((b, i) => {
+      if (b.kind === "h") return [`<h2>${marked(b.text)}</h2>`];
+      if (b.kind === "p") return [`<p>${marked(b.text)}</p>`];
+      return [...(blocks[i - 1]?.kind === "li" ? [] : ["<ul>"]), `<li>${marked(b.text)}</li>`, ...(blocks[i + 1]?.kind === "li" ? [] : ["</ul>"])];
+    }).join("\n");
+    const sources = article.sources.map((s, i) => `<li id="s${i + 1}"><a href="${esc(s.address)}">${esc(s.address)}</a> (${READ[l](LONG[l](s.day))})</li>`).join("");
+    return { title, desc, alt, body, sources };
+  };
+  return frameArticle(frame, slug, date, { en: per("en"), de: per("de") });
+}
+
+/** Writes the page of the article in `file` below `root`; says what it did, or throws and has written nothing. */
+function writeFromFile(root, file, date) {
+  const article = readArticle(readFileSync(file, "utf8"));
+  const slug = basename(file).replace(/\.json$/, "");
+  const rel = `_src/blog/${slug}/index.html`;
+  const page = join(root, rel);
+  const have = existsSync(page) ? readFileSync(page, "utf8").replace(/\r\n/g, "\n") : null;
+  const day = date ?? (have === null ? new Date().toLocaleDateString("sv-SE") : articleMeta(rel, have).date);
+  const want = articlePage(readFileSync(join(root, "_src", "apps", "index.html"), "utf8"), slug, day, article);
+  if (have !== null && have !== want) throw new Error(`${rel} stands already and is not what this file gives; delete it to make it anew`);
+  if (have === null) {
+    mkdirSync(dirname(page), { recursive: true });
+    writeFileSync(page, want);
+  }
+  return [
+    have === null ? `${rel} written, dated ${day}` : `${rel} unchanged`,
+    `the picture assets/blog/${slug}.svg is drawn by us: ${article.picture}`,
+    ...article.open.map((o) => `left open by the article: ${o}`),
+  ];
 }
 
 /** Every article source below _src/blog/, as paths below _src/ with «/». */
@@ -243,6 +396,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, out);
     console.log(`blog: skeleton written to _src/blog/${slug}/index.html; the picture goes to assets/blog/${slug}.svg`);
+  } else if (/\.json$/.test(process.argv[2] ?? "")) {
+    try {
+      for (const x of writeFromFile(root, process.argv[2], process.argv[3])) console.log(`blog: ${x}`);
+    } catch (e) {
+      console.log(`FAIL: ${e.message}; nothing written`);
+      process.exitCode = 1;
+    }
   } else if (process.argv.includes("--check")) {
     const f = compareIndex(root);
     for (const x of f) console.log("FAIL: " + x);
