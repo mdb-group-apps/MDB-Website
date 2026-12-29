@@ -1,0 +1,40 @@
+Frage: Wie prüfe ich, ob ein Lieferant E-Rechnungen empfangen kann?
+Belegliste: l-52
+Entwurf: d-52
+Deutsch:
+Titel: E-Rechnung: Kann mein Lieferant «A & B» empfangen?
+Beschreibung: Wie ein öffentliches Verzeichnis zeigt, ob ein Lieferant "E-Rechnungen" empfangen kann.
+Text:
+## Was das Verzeichnis zeigt
+Das Verzeichnis zeigt, ob ein Teilnehmer E-Rechnungen empfangen kann. [1]
+- Ein Treffer nennt auch das Format. [1]
+- Ein Treffer sagt nichts über die Zahlungsfähigkeit. [1, 2]
+## Wo die Grenze liegt
+Die Abfrage ist auf 60 Aufrufe in der Minute begrenzt. [2]
+Hinweis: Dieser Artikel ist eine Information und keine Steuer- oder Rechtsberatung.
+Alt-Text: Eine Kartei, in der eine Karte einen Haken trägt.
+English:
+Title: E-invoicing: can my supplier «A & B» receive?
+Description: How a public directory shows whether a supplier can receive "e-invoices".
+Text:
+## What the directory shows
+The directory shows whether a participant can receive e-invoices. [1]
+- A hit also names the format. [1]
+- A hit says nothing about the ability to pay. [1, 2]
+## Where the limit is
+A lookup is limited to 60 calls a minute. [2]
+Note: This article is information and not tax or legal advice.
+Alt text: A card index in which one card carries a tick.
+Quellen:
+1. https://example.org/directory?lang=en&view=all (gelesen am 22.12.2026)
+2. https://example.org/limits/ (gelesen am 05.01.2027)
+Belege:
+1. Das Verzeichnis zeigt, ob ein Teilnehmer E-Rechnungen empfangen kann. [1]
+   Stelle: ob ein Teilnehmer E-Rechnungen empfangen kann
+2. Die Abfrage ist auf 60 Aufrufe in der Minute begrenzt. [2]
+   Stelle: auf 60 Aufrufe in der Minute begrenzt
+Bild: Ein Verzeichnis als Kartei mit einem Haken an einer Karte. Ruhige Farben, kein Text im Bild.
+Wörter: Deutsch 38, English 41
+Offen:
+- Ob jedes Land dasselbe Verzeichnis nutzt.
+Länge: ausserhalb von 600 bis 1000 Wörtern.
