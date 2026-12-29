@@ -131,7 +131,7 @@ const swap = (from, to) => { assert.ok(FILE.includes(from), `the fixture holds $
 test("BG-12 the file of an article is read line by line: both texts with their blocks, the sources with their days, the picture's idea, what is open", () => {
   const a = readArticle(FILE);
   assert.equal(a.de.title, "E-Rechnung: Kann mein Lieferant «A & B» empfangen?");
-  assert.equal(a.en.description, 'How a public directory shows whether a supplier can receive "e-invoices".');
+  assert.equal(a.en.desc, 'How a public directory shows whether a supplier can receive "e-invoices".');
   assert.deepEqual(a.en.blocks.map((b) => b.kind), ["h", "p", "li", "li", "h", "p"]);
   assert.deepEqual(a.en.blocks[3], { kind: "li", text: "A hit says nothing about the ability to pay. [1, 2]" });
   assert.equal(a.en.alt, "A card index in which one card carries a tick.");
